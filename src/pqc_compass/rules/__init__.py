@@ -66,7 +66,12 @@ class RuleSet:
         for key, value in (context or {}).items():
             ctx_mult *= CONTEXT_WEIGHTS.get(key, {}).get(value, 1.0)
         out: list[Finding] = []
+        seen: set[tuple[str, str, str, str]] = set()
         for o in observations:
+            key = (o.target, o.category, o.algorithm, o.role)
+            if key in seen:  # e.g. the same directive in two server blocks of one file
+                continue
+            seen.add(key)
             r = self.match(o)
             if r is None:
                 note = "未知の方式（ルール未定義）" if lang == "ja" else "unknown algorithm (no rule)"
@@ -95,9 +100,13 @@ def posture(findings: list[Finding]) -> dict[str, dict]:
     for target, fs in by_target.items():
         kex = [f.level for f in fs if f.observation.category == "key-exchange"
                and f.observation.role == "negotiated"]
-        if not kex:  # config files: the most preferred configured group is what clients get
+        for fallback in ("configured", "default"):
+            # config files: the first configured group is what clients get; with
+            # none configured, the library default decides
+            if kex:
+                break
             conf = [f for f in fs if f.observation.category == "key-exchange"
-                    and f.observation.role == "configured"]
+                    and f.observation.role == fallback]
             if conf:
                 first = min(conf, key=lambda f: f.observation.detail.get("line", 0))
                 kex = [first.level]
@@ -107,7 +116,7 @@ def posture(findings: list[Finding]) -> dict[str, dict]:
         if not auth:  # SSH: host keys are only "supported"; take the best one offered
             hk = [f.level for f in fs if f.observation.category == "host-key"]
             auth = [max(hk)] if hk else []
-        weak = [f for f in fs if f.level == "L0"]
+        weak = [f for f in fs if f.level == "L0" and f.observation.role != "overridden"]
         summary[target] = {
             "key_exchange": worst_level(kex),
             "authentication": worst_level(auth),

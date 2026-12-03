@@ -178,7 +178,10 @@ def scan_cert_files(root: Path, max_bytes: int = 1_000_000) -> list[Observation]
             d["path"] = str(p)
             d["index_in_file"] = i
             t = f"file://{p}"
-            obs.append(Observation(t, "file", CERTIFICATE, d["public_key"], "in-use", d))
-            obs.append(Observation(t, "file", "signature", d["signature_algorithm"], "in-use",
+            # In a chain file (fullchain.pem) only the first certificate is the
+            # server's own; the rest belong to the CA and are not ours to replace.
+            role = "in-use" if i == 0 else "chain"
+            obs.append(Observation(t, "file", CERTIFICATE, d["public_key"], role, d))
+            obs.append(Observation(t, "file", "signature", d["signature_algorithm"], role,
                                    {"subject": d["subject"], "path": str(p)}))
     return obs

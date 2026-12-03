@@ -34,7 +34,7 @@ Current version: **1**
 | `protocol` | string | `tls`, `ssh`, `sshd`, `nginx`, `apache`, `haproxy`, `openssl`, `file`, `host` |
 | `category` | string | `key-exchange`, `certificate`, `signature`, `host-key`, `protocol-version`, `cipher`, `library`, `note` |
 | `algorithm` | string | canonical name, e.g. `X25519MLKEM768`, `ECDSA-secp256r1`, `OpenSSL-3.0.13` |
-| `role` | string | `negotiated`, `in-use`, `configured`, `installed`, `supported`, `default` |
+| `role` | string | `negotiated`, `in-use`, `chain`, `configured`, `default`, `overridden`, `installed`, `supported` |
 | `level` | string | `L0`, `L1`, `L2`, `L3` or `INFO` |
 | `family` | string | `classic`, `lattice`, `hybrid-lattice`, `hash`, `code`, `hybrid-code`, `symmetric`, `protocol`, `unknown` |
 | `score` | number | priority, higher first; comparable within one run |

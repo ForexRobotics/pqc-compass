@@ -21,7 +21,7 @@
 version: 1
 scoring:
   base: {L0: 100, L1: 70, L2: 30, L3: 5, INFO: 0}
-  role_weight: {negotiated: 1.0, in-use: 1.0, configured: 1.0, installed: 0.8, supported: 0.3, offered: 0.3}
+  role_weight: {negotiated: 1.0, in-use: 1.0, configured: 1.0, default: 1.0, installed: 0.8, supported: 0.3, offered: 0.3, overridden: 0.3, chain: 0.2}
   supported_L0_weight: 0.8   # a weak option that is merely enabled still invites downgrade
   # Key exchange is exposed to harvest-now-decrypt-later today; signatures only
   # matter once a quantum computer exists (except long-lived roots of trust).
@@ -118,9 +118,10 @@ rules:
     category: protocol-version
     level: INFO
     family: protocol
+    note: {ja: PQ鍵交換が可能なバージョン（ライブラリの対応が必要）, en: PQ key exchange possible (needs library support)}
 
   # ---------------------------------------------------------------- classical, weak (L0)
-  - match: '(diffie-hellman-group1-sha1|diffie-hellman-group14-sha1|diffie-hellman-group-exchange-sha1|ffdhe2048)'
+  - match: '(diffie-hellman-group1-sha1|diffie-hellman-group14-sha1|diffie-hellman-group-exchange-sha1)'
     category: key-exchange
     level: L0
     family: classic
@@ -133,6 +134,7 @@ rules:
     note: {ja: SHA-1またはDSAによるホスト鍵署名, en: SHA-1 or DSA host-key signature}
     recommendation: {ja: 無効化する, en: disable it}
   - match: '(RSA-(512|768|1024|1536)|DSA-.*)'
+    category: certificate
     level: L0
     family: classic
     note: {ja: 古典暗号としても鍵が短い, en: key too short even classically}
@@ -151,6 +153,15 @@ rules:
     recommendation: {ja: 無効化する, en: disable it}
 
   # ---------------------------------------------------------------- classical (L1)
+  # 2048-bit finite-field DH (RFC 7919) gives about 112 bits of classical
+  # security, acceptable through 2030 under NIST SP 800-57 Part 1 Rev. 5
+  # (Table 4): classical-only, not classically weak.
+  - match: 'ffdhe2048'
+    category: key-exchange
+    level: L1
+    family: classic
+    note: {ja: 古典的な鍵交換のみ（112ビット相当、NISTは2030年まで許容）, en: classical key exchange only (about 112-bit; NIST allows it until 2030)}
+    recommendation: {ja: X25519MLKEM768 を有効化し、ffdhe2048 は無効化を検討する, en: enable X25519MLKEM768 and consider disabling ffdhe2048}
   - match: '(x25519|x448|secp(256|384|521)r1|ffdhe(3072|4096|6144|8192)|TLS1\.2-ECDHE)'
     category: key-exchange
     level: L1
@@ -169,6 +180,7 @@ rules:
     family: classic
     note: {ja: 古典的なホスト鍵署名, en: classical host-key signature}
   - match: '(RSA-\d+|ECDSA-.*|Ed25519|Ed448)'
+    category: certificate
     level: L1
     family: classic
     note: {ja: 古典的な公開鍵, en: classical public key}

@@ -46,7 +46,7 @@ pqc-compass files /etc/letsencrypt/live
 pqc-compass scan example.com --fail-on L1
 ```
 
-主なオプション：`-f md|json|cbom`、`--lang ja|en`、`--exposure internet`、`--data-lifetime long`、
+主なオプション：`-f md|json|cbom`、`--lang auto|ja|en`（既定はOSの言語設定に従う）、`--exposure internet`、`--data-lifetime long`、
 `--replaceability hard`（優先度スコアに重みをかける）、`--delay`（走査の間隔、既定0.2秒）。
 
 ## しくみ
