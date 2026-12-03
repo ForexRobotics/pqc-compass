@@ -263,8 +263,9 @@ def test_nginx_http_level_protocols_without_override_stay_l0(tmp_path: Path):
 def test_rule_texts_are_complete():
     # A bare comma inside a YAML flow mapping ({ja: ..., en: a, b}) silently
     # splits the value and truncates the note. Every text must be ja/en only.
-    import yaml
     from importlib import resources
+
+    import yaml
 
     data = yaml.safe_load(resources.files("pqc_compass.rules").joinpath("default.yaml").read_text("utf-8"))
     for rule in data["rules"]:
