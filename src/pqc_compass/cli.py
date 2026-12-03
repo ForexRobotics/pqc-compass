@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -17,7 +18,8 @@ from pathlib import Path
 
 from . import __version__
 from .model import LEVEL_ORDER, Observation
-from .output import to_cbom, to_json, to_markdown
+from .output import to_cbom, to_json, to_markdown, to_plan_json, to_plan_markdown
+from .plan import build_plan, progress
 from .probes import configs, ssh, tls
 from .probes.certs import scan_cert_files
 from .rules import RuleSet, posture
@@ -85,6 +87,38 @@ def detect_lang(environ=None) -> str:
     return "en"
 
 
+def _targets(args) -> list[str]:
+    targets = list(args.targets)
+    if args.targets_file:
+        targets += [ln.strip() for ln in Path(args.targets_file).read_text().splitlines()
+                    if ln.strip() and not ln.lstrip().startswith("#")]
+    return targets
+
+
+def observations_from_report(report: dict) -> list[Observation]:
+    """Rebuild observations from a saved JSON report so current rules re-judge them."""
+    keys = ("target", "protocol", "category", "algorithm", "role")
+    return [Observation(*(d[k] for k in keys), detail=d.get("detail") or {})
+            for d in report.get("findings", []) if all(k in d for k in keys)]
+
+
+def _collect_for_plan(args) -> tuple[list[Observation], list[str]]:
+    obs: list[Observation] = []
+    errors: list[str] = []
+    if args.from_json:
+        report = json.loads(Path(args.from_json).read_text(encoding="utf-8"))
+        obs += observations_from_report(report)
+        errors += report.get("errors", [])
+    targets = _targets(args)
+    if targets:
+        o, e = _collect_network(targets, args)
+        obs += o
+        errors += e
+    if args.local or not (targets or args.from_json):
+        obs += configs.scan_local(args.root, include_libraries=not args.root)
+    return obs, errors
+
+
 def _threshold_hit(findings, post, threshold: str) -> bool:
     limit = LEVEL_ORDER[threshold]
     levels = [p["overall"] for p in post.values() if p["overall"]]
@@ -126,16 +160,32 @@ def main(argv: list[str] | None = None) -> int:
     fi = sub.add_parser("files", parents=[common], help="scan certificate files or directories")
     fi.add_argument("paths", nargs="+")
 
+    pl = sub.add_parser("plan", parents=[common],
+                        help="turn findings into an ordered action plan (default: this host)")
+    pl.add_argument("targets", nargs="*", help="also probe these endpoints (as in `scan`)")
+    pl.add_argument("-T", "--targets-file", help="file with one target per line")
+    pl.add_argument("--local", action="store_true",
+                    help="include this host's configuration (default when no targets or --from)")
+    pl.add_argument("--root", default="", help="with --local: treat this directory as /")
+    pl.add_argument("--from", dest="from_json", metavar="REPORT.json",
+                    help="plan from a saved JSON report instead of scanning")
+    pl.add_argument("--previous", metavar="OLD.json",
+                    help="show progress against an earlier JSON report (scan/local/plan -f json)")
+    pl.add_argument("--actions", help="custom action catalogue YAML (default: bundled)")
+    pl.add_argument("--timeout", type=float, default=5.0)
+    pl.add_argument("--delay", type=float, default=0.2)
+
     args = ap.parse_args(argv)
     if args.lang == "auto":
         args.lang = detect_lang()
 
     errors: list[str] = []
-    if args.cmd == "scan":
-        targets = list(args.targets)
-        if args.targets_file:
-            targets += [ln.strip() for ln in Path(args.targets_file).read_text().splitlines()
-                        if ln.strip() and not ln.lstrip().startswith("#")]
+    if args.cmd == "plan":
+        if args.format == "cbom":
+            ap.error("plan supports -f md or -f json")
+        obs, errors = _collect_for_plan(args)
+    elif args.cmd == "scan":
+        targets = _targets(args)
         if not targets:
             ap.error("no targets given")
         obs, errors = _collect_network(targets, args)
@@ -152,7 +202,13 @@ def main(argv: list[str] | None = None) -> int:
     findings = rules.evaluate(obs, lang=args.lang, context=context)
     post = posture(findings)
 
-    if args.format == "json":
+    if args.cmd == "plan":
+        actions = build_plan(findings, args.lang, args.actions)
+        prog = progress(json.loads(Path(args.previous).read_text(encoding="utf-8")), findings) \
+            if args.previous else None
+        text = (to_plan_json(actions, findings, post, prog, errors) if args.format == "json"
+                else to_plan_markdown(actions, findings, post, prog, errors, lang=args.lang))
+    elif args.format == "json":
         text = to_json(findings, post, errors)
     elif args.format == "cbom":
         text = to_cbom(findings)

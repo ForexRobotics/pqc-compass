@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **`pqc-compass plan`: from report to action.** Groups findings into actions
+  with steps that match the host's OS and server, ordered by value, each with a
+  way to check it. Covers TLS 1.0/1.1, weak SSH algorithms and certificates,
+  getting ML-KEM into TLS (OS upgrade with releases verified in CI: Ubuntu 26.04
+  OpenSSL 3.5.5 / OpenSSH 10.2, Debian 13 3.5.9 / 10.0, Alpine 3.22 3.5.10 /
+  10.0; or enabling X25519MLKEM768 where OpenSSL 3.5 is already there), SSH
+  hybrid key exchange, unneeded ffdhe groups, and two watch items (PQ
+  certificates, lattice-only PQ). Ordering traps are handled: pinning groups on
+  OpenSSL 3.0 is scheduled after the upgrade, with X25519MLKEM768 first.
+- **Progress tracking.** `plan --previous old.json` shows level counts before and
+  after and what was resolved or is new. Plan JSON carries the findings, so each
+  plan can be the next run's `--previous`. `plan --from report.json` plans from a
+  saved report, re-judged with the current rules.
+- **`local` detects the OS** from `/etc/os-release` (also under `--root`).
+
 ## 0.1.1
 
 Fixes from the first field test on production Ubuntu 24.04 web servers.

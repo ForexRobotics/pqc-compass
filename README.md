@@ -74,6 +74,26 @@ pqc-compass files /etc/letsencrypt/live
 pqc-compass scan example.com --fail-on L1
 ```
 
+## From report to action: `pqc-compass plan`
+
+A report tells you what is wrong; `plan` tells you what to do about it. It
+groups findings into actions, picks steps that match your OS and server
+(for example "Ubuntu 24.04 → 26.04 brings OpenSSL 3.5.5 and OpenSSH 10.2"),
+orders them by value, and says how to check each one.
+
+```bash
+sudo pqc-compass plan --local example.com        # this host + how it looks from outside
+pqc-compass plan -f json -o plan-2026-12.json     # save it...
+pqc-compass plan --previous plan-2026-12.json     # ...and next month, see what changed
+pqc-compass plan --from report.json               # plan from a saved `scan`/`local` report
+```
+
+It also knows about ordering traps. On OpenSSL 3.0, for instance, pinning
+`ssl_ecdh_curve` now would keep ML-KEM off after the upgrade, so that clean-up
+is scheduled after the OS upgrade, with `X25519MLKEM768` first. Upgrade advice
+only names releases whose OpenSSL/OpenSSH versions were verified on the
+distros' own packages in CI (see `rules/actions.yaml`).
+
 Options: `-f md|json|cbom`, `--lang auto|en|ja` (default: from the locale), `--exposure internet`,
 `--data-lifetime long`, `--replaceability hard` (weight the priority score),
 `--delay` (seconds between probes, default 0.2).

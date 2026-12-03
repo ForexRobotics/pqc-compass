@@ -1,0 +1,379 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (c) 2026 Forex Robotics Co., Ltd.
+"""Turn findings into an ordered action plan (`pqc-compass plan`).
+
+This module decides WHICH action applies to WHICH findings. What the plan says
+(titles, reasons, steps, effort, risk) lives in rules/actions.yaml, and the
+levels it reacts to come from rules/default.yaml.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from importlib import resources
+from pathlib import Path
+
+import yaml
+
+from .model import LEVEL_ORDER, Finding
+
+TLS_SERVERS = {"nginx", "apache", "haproxy"}
+ACTIVE = {"negotiated", "in-use", "configured", "default"}
+EFFORT_WEIGHT = {"low": 1.3, "medium": 1.0, "high": 0.8}
+
+
+class _Keep(dict):
+    """format_map helper: leave unknown {placeholders} untouched."""
+
+    def __missing__(self, key):
+        return "{" + key + "}"
+
+
+def _fill(text: str, values: dict) -> str:
+    return text.format_map(_Keep(values)).strip()
+
+
+def _version(v: str | None) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:3])
+
+
+@dataclass
+class Action:
+    id: str
+    kind: str                 # "fix" or "watch"
+    title: str
+    why: str
+    steps: str
+    verify: list[str]
+    effort: str
+    risk: str
+    effort_label: str
+    risk_label: str
+    findings: list[Finding] = field(default_factory=list)
+    score: float = 0.0
+    order_after: str | None = None   # id of an action that must come first
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id, "kind": self.kind, "title": self.title, "why": self.why,
+            "steps": self.steps, "verify": self.verify, "effort": self.effort, "risk": self.risk,
+            "score": self.score, "after": self.order_after,
+            "targets": sorted({f.observation.target for f in self.findings}),
+            "findings": [{"target": f.observation.target, "category": f.observation.category,
+                          "algorithm": f.observation.algorithm, "role": f.observation.role,
+                          "level": f.level} for f in self.findings],
+        }
+
+
+class Catalogue:
+    def __init__(self, data: dict, lang: str):
+        self.data, self.lang = data, lang
+        self.actions = data["actions"]
+
+    @classmethod
+    def load(cls, lang: str, path: str | None = None) -> Catalogue:
+        text = (Path(path).read_text(encoding="utf-8") if path else
+                resources.files("pqc_compass.rules").joinpath("actions.yaml").read_text(encoding="utf-8"))
+        return cls(yaml.safe_load(text), lang)
+
+    def t(self, node) -> str:
+        if isinstance(node, dict):
+            return node.get(self.lang) or node.get("en", "")
+        return node or ""
+
+    def label(self, effort: str) -> str:
+        return self.t(self.data.get("effort_labels", {}).get(effort, {})) or effort
+
+
+# --- facts about the scanned host ---------------------------------------------------
+
+@dataclass
+class Host:
+    os_id: str | None = None
+    os_version: str | None = None
+    os_pretty: str | None = None
+    openssl: str | None = None
+    openssh: str | None = None
+
+    @classmethod
+    def from_findings(cls, findings: list[Finding]) -> Host:
+        h = cls()
+        for f in findings:
+            o = f.observation
+            if o.category == "os":
+                h.os_id = o.detail.get("id") or o.algorithm.split("-", 1)[0]
+                h.os_version = o.detail.get("version_id") or (o.algorithm.split("-", 1) + [""])[1]
+                h.os_pretty = o.detail.get("pretty_name") or o.algorithm
+            elif o.category == "library" and o.algorithm.startswith("OpenSSL-"):
+                h.openssl = o.algorithm.split("-", 1)[1]
+            elif o.category == "library" and o.algorithm.startswith("OpenSSH-"):
+                h.openssh = o.algorithm.split("-", 1)[1]
+        return h
+
+
+# --- presentation helpers --------------------------------------------------------------
+
+def _where(findings: list[Finding], lang: str) -> str:
+    by_target: dict[str, set[int]] = {}
+    for f in findings:
+        lines = by_target.setdefault(f.observation.target, set())
+        if isinstance(f.observation.detail.get("line"), int):
+            lines.add(f.observation.detail["line"])
+    parts = []
+    for target, lines in sorted(by_target.items()):
+        name = target[len("file://"):] if target.startswith("file://") else target
+        text = f"`{name}`"
+        if lines:
+            nums = ", ".join(str(n) for n in sorted(lines))
+            text += f"（{nums}行目）" if lang == "ja" else f" (line {nums})"
+        parts.append(text)
+    return "、".join(parts) if lang == "ja" else ", ".join(parts)
+
+
+def _algs(findings: list[Finding]) -> str:
+    return ", ".join(sorted({f.observation.algorithm for f in findings}))
+
+
+def _scan_targets(findings: list[Finding], lang: str) -> str:
+    nets = sorted({f.observation.target for f in findings
+                   if f.observation.target.startswith(("tls://", "ssh://"))})
+    if not nets:
+        return "<自分のドメイン>" if lang == "ja" else "<your-domain>"
+    return " ".join(t.replace("tls://", "").replace(":443", "") if t.startswith("tls://") else t
+                    for t in nets)
+
+
+# --- the planner ---------------------------------------------------------------------
+
+class Planner:
+    def __init__(self, findings: list[Finding], catalogue: Catalogue):
+        self.findings = findings
+        self.cat = catalogue
+        self.lang = catalogue.lang
+        self.host = Host.from_findings(findings)
+        self.scan_targets = _scan_targets(findings, self.lang)
+
+    # building blocks ------------------------------------------------------------
+    def _make(self, action_id: str, variant: str, fs: list[Finding], values: dict,
+              why_key: str = "why") -> Action:
+        spec = self.cat.actions[action_id]
+        variants = spec.get("variants", {})
+        body = variants.get(variant) or variants.get("generic") or {}
+        values = {"where": _where(fs, self.lang), "algs": _algs(fs),
+                  "scan_targets": self.scan_targets, "prefix": "", **values}
+        verify_text = _fill(self.cat.t(spec.get("verify", {})), values)
+        score = max((f.score for f in fs), default=0.0) + 0.1 * sum(f.score for f in fs)
+        kind = "watch" if action_id.startswith("watch-") else "fix"
+        effort, risk = spec.get("effort", "medium"), spec.get("risk", "medium")
+        return Action(
+            id=action_id, kind=kind,
+            title=_fill(self.cat.t(spec.get("title", {})), values),
+            why=_fill(self.cat.t(spec.get(why_key) or spec.get("why", {})), values),
+            steps=_fill(self.cat.t(body), values),
+            verify=[ln for ln in verify_text.splitlines() if ln.strip()],
+            effort=effort, risk=risk,
+            effort_label=self.cat.label(effort), risk_label=self.cat.label(risk),
+            findings=fs, score=round(score * EFFORT_WEIGHT.get(effort, 1.0), 1),
+        )
+
+    def _select(self, *, levels=None, categories=None, roles=None, protocols=None,
+                algorithm=None) -> list[Finding]:
+        out = []
+        for f in self.findings:
+            o = f.observation
+            if levels and f.level not in levels:
+                continue
+            if categories and o.category not in categories:
+                continue
+            if roles and o.role not in roles:
+                continue
+            if protocols and o.protocol not in protocols:
+                continue
+            if algorithm and not re.fullmatch(algorithm, o.algorithm, re.I):
+                continue
+            out.append(f)
+        return out
+
+    # actions --------------------------------------------------------------------
+    def build(self) -> list[Action]:
+        actions: list[Action] = []
+        actions += self._legacy_tls()
+        actions += self._weak_ssh()
+        actions += self._weak_certs()
+        upgrade = self._tls_pq(actions)
+        actions += self._ssh_pq(upgrade)
+        actions += self._restrict_groups(upgrade)
+        actions += self._watch()
+        fixes = sorted((a for a in actions if a.kind == "fix"), key=lambda a: -a.score)
+        # an action that must wait for another goes right after it
+        for a in [a for a in fixes if a.order_after]:
+            before = next((b for b in fixes if b.id == a.order_after), None)
+            if before:
+                fixes.remove(a)
+                fixes.insert(fixes.index(before) + 1, a)
+        watches = sorted((a for a in actions if a.kind == "watch"), key=lambda a: -a.score)
+        return fixes + watches
+
+    def _legacy_tls(self) -> list[Action]:
+        fs = self._select(levels={"L0"}, categories={"protocol-version"},
+                          roles=ACTIVE | {"supported", "overridden"})
+        out = []
+        by_variant: dict[str, list[Finding]] = {}
+        for f in fs:
+            p = f.observation.protocol
+            by_variant.setdefault(p if p in ("nginx", "apache", "openssl") else "generic", []).append(f)
+        for variant, group in by_variant.items():
+            all_overridden = all(f.observation.role == "overridden" for f in group)
+            out.append(self._make("disable-legacy-tls", variant, group, {},
+                                  why_key="why_overridden" if all_overridden else "why"))
+        return out
+
+    def _weak_ssh(self) -> list[Action]:
+        fs = self._select(levels={"L0"}, categories={"key-exchange", "host-key", "cipher"},
+                          protocols={"ssh", "sshd"})
+        if not fs:
+            return []
+        directive = {"key-exchange": "KexAlgorithms", "host-key": "HostKeyAlgorithms", "cipher": "Ciphers"}
+        lines = []
+        for cat, name in directive.items():
+            algs = sorted({f.observation.algorithm for f in fs if f.observation.category == cat})
+            if algs:
+                lines.append(f"`{name} -{','.join(algs)}`")
+        local = self.host.openssh is not None
+        return [self._make("disable-weak-ssh", "local" if local else "generic", fs,
+                           {"ssh_lines": "\n".join(lines)})]
+
+    def _weak_certs(self) -> list[Action]:
+        fs = self._select(levels={"L0"}, categories={"certificate", "signature"}, roles={"in-use"})
+        return [self._make("reissue-weak-certificate", "generic", fs, {})] if fs else []
+
+    def _tls_kex(self) -> list[Finding]:
+        return self._select(levels={"L1"}, categories={"key-exchange"},
+                            roles={"negotiated", "default", "configured"},
+                            protocols={"tls"} | TLS_SERVERS)
+
+    def _tls_pq(self, actions: list[Action]) -> Action | None:
+        fs = self._tls_kex()
+        if not fs:
+            return None
+        local = [f for f in fs if f.observation.protocol in TLS_SERVERS]
+        remote = [f for f in fs if f.observation.protocol == "tls"]
+        kex = _algs(fs)
+        h = self.host
+        if h.openssl and _version(h.openssl) < (3, 5) and (local or remote):
+            action = self._os_upgrade(local + remote, kex)
+            actions.append(action)
+            return action
+        if h.openssl and local:
+            configured = [f for f in local if f.observation.role == "configured"]
+            if configured:
+                product = configured[0].observation.protocol
+                actions.append(self._make("enable-pq-groups", product if product in ("nginx", "apache")
+                                          else "generic", configured,
+                                          {"openssl_from": h.openssl, "kex": kex}))
+        if remote and not h.openssl:
+            actions.append(self._make("remote-tls-pq", "generic", remote, {"kex": _algs(remote)}))
+        return None
+
+    def _os_upgrade(self, fs: list[Finding], kex: str) -> Action:
+        h, data = self.host, self.cat.data
+        releases = data.get("os_releases", {}).get(h.os_id or "", {})
+        to_key = data.get("upgrade_to", {}).get(h.os_id or "")
+        ja = self.lang == "ja"
+        target = releases.get(to_key, {}) if to_key else {}
+        # Distro-specific steps whenever the verified target release is newer than this one.
+        older = bool(h.os_version) and _version(h.os_version) < _version(to_key or "")
+        variant = h.os_id if (target and older) else "generic"
+        name = {"ubuntu": "Ubuntu", "debian": "Debian", "alpine": "Alpine"}.get(h.os_id or "", h.os_id or "")
+        known = variant != "generic"
+        values = {
+            "os_from": h.os_pretty or ("このサーバーのOS" if ja else "this host's OS"),
+            "os_to": f"{name} {to_key}" if known else
+                     ("OpenSSL 3.5 以上を含むリリース" if ja else "a release with OpenSSL 3.5+"),
+            "os_to_version": to_key if known else "",
+            "openssl_from": h.openssl or "?",
+            "openssl_to": target.get("openssl", "3.5+") if known else "3.5+",
+            "openssh_to": target.get("openssh", "10+") if known else "10+",
+            "kex": kex,
+        }
+        return self._make("os-upgrade-for-pq", variant, fs, values)
+
+    def _ssh_pq(self, upgrade: Action | None) -> list[Action]:
+        fs = self._select(levels={"L1"}, categories={"key-exchange"},
+                          roles={"negotiated", "default", "configured"}, protocols={"ssh", "sshd"})
+        if not fs:
+            return []
+        v = _version(self.host.openssh) if self.host.openssh else None
+        if v is not None and v < (9, 0) and upgrade:
+            upgrade.findings.extend(fs)   # the OS upgrade brings OpenSSH 10
+            return []
+        if v is not None and v >= (9, 0) and any(f.observation.protocol == "sshd" for f in fs):
+            pq = ("mlkem768x25519-sha256,sntrup761x25519-sha512" if v >= (9, 9)
+                  else "sntrup761x25519-sha512@openssh.com")
+            return [self._make("ssh-pq-kex", "local", fs, {"kex": _algs(fs), "ssh_pq_kex": pq})]
+        return [self._make("ssh-pq-kex", "generic", fs, {"kex": _algs(fs)})]
+
+    def _restrict_groups(self, upgrade: Action | None) -> list[Action]:
+        fs = self._select(categories={"key-exchange"}, protocols={"tls"},
+                          algorithm=r"ffdhe\d+", roles={"supported", "negotiated"})
+        if not fs:
+            return []
+        nginx = sorted({f.observation.target for f in self.findings
+                        if f.observation.protocol == "nginx" and f.observation.target.endswith("nginx.conf")})
+        pq_ok = upgrade is not None or (self.host.openssl and _version(self.host.openssl) >= (3, 5))
+        groups = ("X25519MLKEM768:X25519:prime256v1:secp384r1" if pq_ok
+                  else "X25519:prime256v1:secp384r1")
+        values = {"groups": groups}
+        if nginx:
+            values["where"] = f"`{nginx[0][len('file://'):]}`"
+        if upgrade is not None:
+            values["prefix"] = self.cat.t(self.cat.actions["restrict-tls-groups"].get("after_upgrade")) + "\n"
+        action = self._make("restrict-tls-groups", "nginx" if nginx else "generic", fs, values)
+        if nginx:
+            action.steps = _fill(self.cat.t(self.cat.actions["restrict-tls-groups"]["variants"]["nginx"]),
+                                 {**values, "scan_targets": self.scan_targets})
+        if upgrade is not None:
+            action.order_after = upgrade.id
+            action.score = min(action.score, upgrade.score - 0.1)
+        return [action]
+
+    def _watch(self) -> list[Action]:
+        out = []
+        certs = self._select(levels={"L1"}, categories={"certificate"}, roles={"in-use"})
+        if certs:
+            out.append(self._make("watch-pq-certificates", "generic", certs, {}))
+        lattice = self._select(levels={"L2"}, categories={"key-exchange", "certificate", "signature",
+                                                          "host-key"})
+        if lattice and not any(f.level == "L3" for f in self.findings):
+            out.append(self._make("watch-lattice-only", "generic", lattice, {}))
+        return out
+
+
+def build_plan(findings: list[Finding], lang: str, actions_path: str | None = None) -> list[Action]:
+    return Planner(findings, Catalogue.load(lang, actions_path)).build()
+
+
+# --- progress against a previous report ----------------------------------------------
+
+def _key(d: dict) -> tuple:
+    return (d["target"], d["category"], d["algorithm"], d["role"])
+
+
+def progress(previous: dict, findings: list[Finding]) -> dict:
+    """Compare with a previous JSON report (from `-f json` of scan/local/plan)."""
+    real = ("L0", "L1", "L2")
+    before = {_key(d): d["level"] for d in previous.get("findings", []) if d.get("level") in real}
+    now = {_key(f.to_dict()): f.level for f in findings if f.level in real}
+    count = lambda m: {lv: sum(1 for v in m.values() if v == lv) for lv in real}  # noqa: E731
+    resolved = sorted(k for k in before if k not in now)
+    new = sorted(k for k in now if k not in before)
+    improved = sorted(k for k in before if k in now and LEVEL_ORDER[now[k]] > LEVEL_ORDER[before[k]])
+    as_dict = lambda keys, src: [{"target": k[0], "category": k[1], "algorithm": k[2],  # noqa: E731
+                                  "role": k[3], "level": src[k]} for k in keys]
+    return {
+        "previous_generated": previous.get("generated"),
+        "before": count(before), "after": count(now),
+        "resolved": as_dict(resolved, before), "new": as_dict(new, now),
+        "improved": as_dict(improved, now),
+    }
