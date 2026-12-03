@@ -19,6 +19,14 @@ Fixes from the first field test on production Ubuntu 24.04 web servers.
 - **Report language follows the locale.** `--lang` defaults to `auto`:
   Japanese when `LC_ALL` / `LC_MESSAGES` / `LANG` start with `ja`, English
   otherwise.
+- **nginx: http-level `ssl_protocols` no longer reported as in use when the
+  sites override it.** Ubuntu's stock `nginx.conf` keeps `TLSv1 TLSv1.1` at http
+  level, which made every Ubuntu nginx host look L0 although the server blocks
+  offer only TLS 1.2/1.3. Such versions now get role `overridden` and a low
+  score, and no longer count as weak options in the posture.
+- **`ffdhe2048` is L1, not L0.** 2048-bit finite-field DH gives about 112 bits
+  of classical security, which NIST SP 800-57 Part 1 Rev. 5 accepts through
+  2030: classical-only, not classically weak.
 - Identical findings (the same directive in two server blocks of one file) are
   reported once, and TLS 1.3 rows have a note.
 

@@ -27,6 +27,8 @@ def level(alg, category):
     ("x25519", "key-exchange", "L1"),
     ("curve25519-sha256", "key-exchange", "L1"),
     ("diffie-hellman-group1-sha1", "key-exchange", "L0"),
+    ("ffdhe2048", "key-exchange", "L1"),
+    ("ffdhe3072", "key-exchange", "L1"),
     ("ssh-rsa", "host-key", "L0"),
     ("ssh-ed25519", "host-key", "L1"),
     ("RSA-1024", "certificate", "L0"),
@@ -227,3 +229,32 @@ def test_detect_lang():
     assert detect_lang({"LANG": "C.UTF-8"}) == "en"
     assert detect_lang({"LC_ALL": "en_US.UTF-8", "LANG": "ja_JP.UTF-8"}) == "en"
     assert detect_lang({}) == "en"
+
+
+def test_nginx_http_level_protocols_overridden_by_server_blocks(tmp_path: Path):
+    # Ubuntu's stock nginx.conf keeps TLSv1/TLSv1.1 at http level; sites override it.
+    (tmp_path / "etc/nginx/sites-enabled").mkdir(parents=True)
+    (tmp_path / "etc/nginx/nginx.conf").write_text(
+        "http {\n"
+        "    ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3; # Dropping SSLv3, ref: POODLE\n"
+        "    include /etc/nginx/sites-enabled/*;\n"
+        "}\n")
+    (tmp_path / "etc/nginx/sites-enabled/site").write_text(
+        "server {\n    listen 443 ssl;\n    ssl_protocols TLSv1.2 TLSv1.3;\n"
+        "    location / { try_files $uri $uri/ =404; }\n}\n")
+    obs = configs.scan_local(str(tmp_path), include_libraries=False)
+    tls10 = [o for o in obs if o.algorithm == "TLS1.0"]
+    assert [o.role for o in tls10] == ["overridden"]
+    site = [o for o in obs if o.target.endswith("/site") and o.category == "protocol-version"]
+    assert {o.role for o in site} == {"configured"}
+    fs = RULES.evaluate(obs)
+    assert all(not p["weak_options"] for p in posture(fs).values())
+    assert max(f.score for f in fs if f.observation.algorithm == "TLS1.0") < 50
+
+
+def test_nginx_http_level_protocols_without_override_stay_l0(tmp_path: Path):
+    (tmp_path / "etc/nginx").mkdir(parents=True)
+    (tmp_path / "etc/nginx/nginx.conf").write_text(
+        "http {\n    ssl_protocols TLSv1 TLSv1.2;\n    server {\n        listen 443 ssl;\n    }\n}\n")
+    obs = configs.scan_local(str(tmp_path), include_libraries=False)
+    assert [o.role for o in obs if o.algorithm == "TLS1.0"] == ["configured"]

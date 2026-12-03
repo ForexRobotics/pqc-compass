@@ -139,13 +139,21 @@ def scan_tls_configs(paths: list[Path], product: str) -> tuple[list[Observation]
     obs: list[Observation] = []
     certs: list[Path] = []
     for p in paths:
+        blocks: list[str] = []  # nginx block nesting, e.g. ["http", "server"]
         for n, line in _strip_comments(_read(p)):
+            context = "server" if "server" in blocks else ("http" if product == "nginx" else "global")
+            if product == "nginx":
+                for ch in line:
+                    if ch == "{":
+                        blocks.append(line.split(None, 1)[0].rstrip("{"))
+                    elif ch == "}" and blocks:
+                        blocks.pop()
             for rx, kind in _TLS_DIRECTIVES:
                 m = rx.match(line)
                 if not m:
                     continue
                 val = m.group(1)
-                d = {"line": n, "product": product}
+                d = {"line": n, "product": product, "context": context}
                 t = f"file://{p}"
                 if kind == "groups":
                     for g in _split_list(val, ":,"):
@@ -167,7 +175,27 @@ def scan_tls_configs(paths: list[Path], product: str) -> tuple[list[Observation]
                     if cp.is_file():
                         certs.append(cp)
                 break
+    if product == "nginx":
+        _mark_overridden_nginx_protocols(obs)
     return obs, certs
+
+
+def _mark_overridden_nginx_protocols(obs: list[Observation]) -> None:
+    """nginx: ssl_protocols in a server block replaces the http-level value.
+
+    Ubuntu's stock nginx.conf sets `ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3;`
+    at http level, while the sites override it. Those http-level versions only
+    reach server blocks that set no ssl_protocols of their own, so they are
+    reported as "overridden" (low score) rather than as in use. A network scan
+    shows what is really offered.
+    """
+    if not any(o.category == PROTOCOL and o.detail.get("context") == "server" for o in obs):
+        return
+    for o in obs:
+        if o.category == PROTOCOL and o.detail.get("context") == "http":
+            o.role = "overridden"
+            o.detail["note"] = ("http-level ssl_protocols; server blocks that set their own "
+                                "ssl_protocols do not use it. Confirm with `pqc-compass scan`.")
 
 
 _GROUP_ALIASES = {
