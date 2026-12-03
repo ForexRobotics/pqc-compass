@@ -117,9 +117,8 @@ Contributions, AI-assisted ones included, are welcome. This project is
 
 ## Human-directed, AI-built
 
-PQC Compass is built and maintained the way
-[kevward](https://github.com/ForexRobotics/kevward) is: as an OSS project that
-is **human-directed, AI-built**. A person sets the goals, makes the calls, and
+PQC Compass is an experiment in building and maintaining an OSS project that
+is **human-directed, AI-built**: a person sets the goals, makes the calls, and
 reviews every change, while an AI assistant does much of the implementation.
 The initial release was designed and written that way, in pair-programming
 sessions with **Claude** (Anthropic's AI assistant).

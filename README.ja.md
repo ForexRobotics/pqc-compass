@@ -80,8 +80,8 @@ AIを使った貢献も歓迎します（human-directed, AI-built）。まず [A
 
 ## Human-directed, AI-built
 
-PQC Compassは、[kevward](https://github.com/ForexRobotics/kevward) と同じく
-**human-directed, AI-built**（人が方向を決め、AIが作る）のOSSプロジェクトとして開発・運営しています。
+PQC Compassは、**human-directed, AI-built**（人が方向を決め、AIが作る）という方法で
+OSSプロジェクトを開発・運営する試みです。
 目標の設定、判断、すべての変更のレビューは人が行い、実装の多くはAIアシスタントが担います。
 最初のリリースも、Anthropic のAIアシスタント **Claude** とのペアプログラミングで設計・実装しました。
 
