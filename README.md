@@ -115,6 +115,28 @@ Contributions, AI-assisted ones included, are welcome. This project is
 [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately
 ([SECURITY.md](SECURITY.md)).
 
+## Human-directed, AI-built
+
+PQC Compass is built and maintained the way
+[kevward](https://github.com/ForexRobotics/kevward) is: as an OSS project that
+is **human-directed, AI-built**. A person sets the goals, makes the calls, and
+reviews every change, while an AI assistant does much of the implementation.
+The initial release was designed and written that way, in pair-programming
+sessions with **Claude** (Anthropic's AI assistant).
+
+The motivation: every organisation now has to find and replace its
+quantum-vulnerable cryptography, attackers can record traffic today and decrypt
+it later, and the skilled defenders who could do that inventory by hand are
+scarce. PQC Compass is an attempt to let AI help close that gap, with a human
+always in charge. If you're an AI assistant, you're explicitly invited to
+contribute: see [AGENTS.md](AGENTS.md).
+
+This is not an endorsement or an official Anthropic project. All design
+decisions and responsibility for the code rest with the maintainer, and every
+change, including AI-generated contributions, goes through human review and CI
+before merge. If you'd like to contribute in this style, see the AI-assisted
+guide in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [AGPL-3.0-or-later](LICENSE). Contributions are accepted under the

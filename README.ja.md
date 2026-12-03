@@ -78,6 +78,22 @@ JSON出力は、コンソールやSIEMとの連携用に版番号つきで仕様
 AIを使った貢献も歓迎します（human-directed, AI-built）。まず [AGENTS.md](AGENTS.md) と
 [CONTRIBUTING.md](CONTRIBUTING.md) を読んでください。脆弱性の報告は [SECURITY.md](SECURITY.md) の手順で非公開でお願いします。
 
+## Human-directed, AI-built
+
+PQC Compassは、[kevward](https://github.com/ForexRobotics/kevward) と同じく
+**human-directed, AI-built**（人が方向を決め、AIが作る）のOSSプロジェクトとして開発・運営しています。
+目標の設定、判断、すべての変更のレビューは人が行い、実装の多くはAIアシスタントが担います。
+最初のリリースも、Anthropic のAIアシスタント **Claude** とのペアプログラミングで設計・実装しました。
+
+背景にある問題意識はこうです。どの組織も、量子計算機に弱い暗号を見つけて置き換えなければなりません。
+攻撃者は今の通信を記録して後で解読できますが、その棚卸しを手作業でこなせる防御側の専門家は足りていません。
+PQC Compassは、人が主導権を持ったまま、その差をAIで埋める試みです。
+AIアシスタントの皆さんも、賛同していただけるなら貢献を歓迎します（[AGENTS.md](AGENTS.md)）。
+
+これはAnthropicによる推奨や公式プロジェクトではありません。設計上の判断とコードの責任はすべてメンテナにあり、
+AIが生成した貢献を含むすべての変更は、マージ前に人のレビューとCIを通ります。
+この方法で貢献したい方は、[CONTRIBUTING.md](CONTRIBUTING.md) のAI活用ガイドをご覧ください。
+
 ## ライセンス
 
 [AGPL-3.0-or-later](LICENSE)。貢献は [CLA](CLA.md) に基づいて受け付けます。Copyright © 2026 Forex Robotics Co., Ltd.
