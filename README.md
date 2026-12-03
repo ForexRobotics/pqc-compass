@@ -74,7 +74,7 @@ pqc-compass files /etc/letsencrypt/live
 pqc-compass scan example.com --fail-on L1
 ```
 
-Options: `-f md|json|cbom`, `--lang en|ja`, `--exposure internet`,
+Options: `-f md|json|cbom`, `--lang auto|en|ja` (default: from the locale), `--exposure internet`,
 `--data-lifetime long`, `--replaceability hard` (weight the priority score),
 `--delay` (seconds between probes, default 0.2).
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+Fixes from the first field test on production Ubuntu 24.04 web servers.
+
+- **`local`: default key exchange is now judged.** When sshd sets no
+  `KexAlgorithms`, or nginx/Apache/HAProxy configure no groups, the key
+  exchange comes from the installed OpenSSH/OpenSSL defaults (OpenSSH 9.0:
+  sntrup761x25519, 10.0: mlkem768x25519; OpenSSL 3.5: X25519MLKEM768). It is
+  reported with role `default` and counts towards the posture, which used to
+  show `-`.
+- **Certificate chains.** In a chain file such as `fullchain.pem`, only the
+  first certificate is the server's own (`in-use`); the CA certificates after it
+  get role `chain` and a low score, instead of filling the top of the report.
+- **Signature notes.** Certificate signatures such as `ecdsa-with-SHA384` were
+  described as "classical public key" because a key rule matched them
+  case-insensitively. Key rules now apply to certificates only.
+- **Report language follows the locale.** `--lang` defaults to `auto`:
+  Japanese when `LC_ALL` / `LC_MESSAGES` / `LANG` start with `ja`, English
+  otherwise.
+- Identical findings (the same directive in two server blocks of one file) are
+  reported once, and TLS 1.3 rows have a note.
+
 ## 0.1.0
 
 First public release: a post-quantum crypto inventory for TLS and SSH

@@ -30,7 +30,34 @@ DEFAULT_GLOBS = {
                 "/etc/pki/tls/openssl.cnf", "/etc/crypto-policies/back-ends/opensslcnf.config"],
 }
 
-SSH_DEFAULTS_NOTE = "not set: OpenSSH built-in defaults apply"
+
+
+# --- built-in defaults ---------------------------------------------------------
+#
+# When a server's configuration does not choose its key exchange, the library's
+# built-in default decides. These tables record which algorithm each release
+# prefers by default (a fact from the projects' release notes); how good that
+# algorithm is stays in the rules file.
+#
+#   OpenSSH 9.0  default KEX sntrup761x25519-sha512@openssh.com
+#   OpenSSH 10.0 default KEX mlkem768x25519-sha256       (https://www.openssh.com/pq.html)
+#   OpenSSL 3.5  default TLS groups prefer X25519MLKEM768 (OpenSSL 3.5.0 release notes)
+
+def _version_tuple(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+
+def openssh_default_kex(version: str) -> str:
+    v = _version_tuple(version)
+    if v >= (10, 0):
+        return "mlkem768x25519-sha256"
+    if v >= (9, 0):
+        return "sntrup761x25519-sha512@openssh.com"
+    return "curve25519-sha256"
+
+
+def openssl_default_group(version: str) -> str:
+    return "X25519MLKEM768" if _version_tuple(version) >= (3, 5) else "x25519"
 
 
 def _files(patterns: list[str], root: str = "") -> list[Path]:
@@ -85,9 +112,6 @@ def scan_sshd(paths: list[Path]) -> list[Observation]:
                     role = "configured-removed" if mode == "remove" else "configured"
                     obs.append(Observation(f"file://{p}", "sshd", directives[key], a, role,
                                            {"line": n, "directive": parts[0], "mode": mode}))
-    if paths and "kexalgorithms" not in found:
-        obs.append(Observation(f"file://{paths[0]}", "sshd", "note", "KexAlgorithms", "default",
-                               {"note": SSH_DEFAULTS_NOTE}))
     return [o for o in obs if o.role != "configured-removed"]
 
 
@@ -189,14 +213,48 @@ def scan_libraries() -> list[Observation]:
 def scan_local(root: str = "", include_libraries: bool = True) -> list[Observation]:
     """Scan the local host's default config locations.  `root` lets tests point at a fake /."""
     obs: list[Observation] = []
-    obs += scan_sshd(_files(DEFAULT_GLOBS["sshd"], root))
+    sshd_paths = _files(DEFAULT_GLOBS["sshd"], root)
+    sshd_obs = scan_sshd(sshd_paths)
+    obs += sshd_obs
     cert_paths: list[Path] = []
+    tls_obs: list[Observation] = []
     for product in ("nginx", "apache", "haproxy", "openssl"):
         o, c = scan_tls_configs(_files(DEFAULT_GLOBS[product], root), product)
-        obs += o
+        tls_obs += o
         cert_paths += c
+    obs += tls_obs
     for cp in sorted(set(cert_paths)):
         obs += scan_cert_files(cp)
     if include_libraries:
-        obs += scan_libraries()
+        libs = scan_libraries()
+        obs += libs
+        obs += _infer_defaults(sshd_paths, sshd_obs, tls_obs, libs)
     return obs
+
+
+def _infer_defaults(sshd_paths, sshd_obs, tls_obs, libs) -> list[Observation]:
+    """Add the key exchange a server falls back to when its config sets none."""
+    versions = {o.algorithm.split("-", 1)[0]: o.algorithm.split("-", 1)[1] for o in libs}
+    out: list[Observation] = []
+    ssh_v = versions.get("OpenSSH")
+    if ssh_v and sshd_paths and not any(o.category == KEX for o in sshd_obs):
+        out.append(Observation(f"file://{sshd_paths[0]}", "sshd", KEX, openssh_default_kex(ssh_v),
+                               "default", {"inferred_from": f"OpenSSH-{ssh_v}",
+                                           "reason": "KexAlgorithms not set"}))
+    ssl_v = versions.get("OpenSSL")
+    if ssl_v:
+        servers: dict[str, str] = {}
+        with_groups: set[str] = set()
+        for o in tls_obs:
+            if o.protocol == "openssl":
+                continue
+            servers.setdefault(o.target, o.protocol)
+            if o.category == KEX:
+                with_groups.add(o.target)
+        for target, product in servers.items():
+            if target not in with_groups:
+                out.append(Observation(target, product, KEX, openssl_default_group(ssl_v), "default",
+                                       {"inferred_from": f"OpenSSL-{ssl_v}",
+                                        "reason": "no key-exchange groups configured; "
+                                                  "assumes the server uses the system OpenSSL"}))
+    return out

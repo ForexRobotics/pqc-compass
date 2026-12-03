@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -74,6 +75,16 @@ def _collect_network(targets: list[str], args) -> tuple[list[Observation], list[
     return obs, errors
 
 
+def detect_lang(environ=None) -> str:
+    """Japanese when the locale says so, English otherwise (POSIX precedence)."""
+    env = os.environ if environ is None else environ
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        value = env.get(var)
+        if value:
+            return "ja" if value.lower().startswith("ja") else "en"
+    return "en"
+
+
 def _threshold_hit(findings, post, threshold: str) -> bool:
     limit = LEVEL_ORDER[threshold]
     levels = [p["overall"] for p in post.values() if p["overall"]]
@@ -92,7 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("-f", "--format", choices=["md", "json", "cbom"], default="md")
     common.add_argument("-o", "--output", help="write to file instead of stdout")
-    common.add_argument("--lang", choices=["ja", "en"], default="ja")
+    common.add_argument("--lang", choices=["auto", "ja", "en"], default="auto",
+                        help="report language (default: from LC_ALL / LC_MESSAGES / LANG, else English)")
     common.add_argument("--rules", help="custom rules YAML (default: bundled rules)")
     common.add_argument("--fail-on", choices=["L0", "L1", "L2"],
                         help="exit with status 2 if anything at or below this level is in use")
@@ -115,6 +127,8 @@ def main(argv: list[str] | None = None) -> int:
     fi.add_argument("paths", nargs="+")
 
     args = ap.parse_args(argv)
+    if args.lang == "auto":
+        args.lang = detect_lang()
 
     errors: list[str] = []
     if args.cmd == "scan":

@@ -171,3 +171,59 @@ def test_cert_files_and_der_fallback(tmp_path: Path):
     assert "-----" not in str(certs[0].detail)  # no PEM material in reports
     der = x509.load_pem_x509_certificate(p.read_bytes()).public_bytes(Encoding.DER)
     assert _der_spki_oid(der) == "1.2.840.10045.2.1"  # id-ecPublicKey
+
+
+def test_signature_names_are_not_matched_as_keys():
+    f = RULES.evaluate([Observation("t", "file", "signature", "ecdsa-with-SHA384", "in-use")],
+                       lang="en")[0]
+    assert f.level == "L1" and f.note == "classical signature"
+
+
+def test_chain_certificates_rank_below_the_leaf(tmp_path: Path):
+    from pqc_compass.probes.certs import scan_cert_files
+
+    _self_signed(tmp_path)
+    obs = [o for o in scan_cert_files(tmp_path) if o.category == "certificate"]
+    assert [o.role for o in obs] == ["in-use", "chain"]
+    fs = {f.observation.role: f for f in RULES.evaluate(obs)}
+    assert fs["chain"].score < fs["in-use"].score
+
+
+def test_library_defaults():
+    assert configs.openssh_default_kex("9.6") == "sntrup761x25519-sha512@openssh.com"
+    assert configs.openssh_default_kex("10.2") == "mlkem768x25519-sha256"
+    assert configs.openssh_default_kex("8.9") == "curve25519-sha256"
+    assert configs.openssl_default_group("3.0.13") == "x25519"
+    assert configs.openssl_default_group("3.5.4") == "X25519MLKEM768"
+    assert configs.openssl_default_group("4.0.2") == "X25519MLKEM768"
+
+
+def test_local_scan_infers_defaults(tmp_path: Path, monkeypatch):
+    (tmp_path / "etc/ssh").mkdir(parents=True)
+    (tmp_path / "etc/ssh/sshd_config").write_text("PermitRootLogin no\n")
+    (tmp_path / "etc/nginx/sites-enabled").mkdir(parents=True)
+    site = tmp_path / "etc/nginx/sites-enabled/site"
+    site.write_text("server {\n ssl_protocols TLSv1.2 TLSv1.3;\n}\n"
+                    "server {\n ssl_protocols TLSv1.2 TLSv1.3;\n}\n")
+    monkeypatch.setattr(configs, "scan_libraries", lambda: [
+        Observation("host://localhost", "host", "library", "OpenSSL-3.0.13", "installed"),
+        Observation("host://localhost", "host", "library", "OpenSSH-9.6", "installed")])
+    obs = configs.scan_local(str(tmp_path), include_libraries=True)
+    defaults = {(o.protocol, o.algorithm) for o in obs if o.role == "default"}
+    assert defaults == {("sshd", "sntrup761x25519-sha512@openssh.com"), ("nginx", "x25519")}
+    fs = RULES.evaluate(obs)
+    p = posture(fs)
+    assert p[f"file://{site}"]["key_exchange"] == "L1"
+    assert p[f"file://{tmp_path}/etc/ssh/sshd_config"]["key_exchange"] == "L2"
+    # the two server blocks repeat the same directive: reported once
+    tls12 = [f for f in fs if f.observation.algorithm == "TLS1.2"]
+    assert len(tls12) == 1
+
+
+def test_detect_lang():
+    from pqc_compass.cli import detect_lang
+
+    assert detect_lang({"LANG": "ja_JP.UTF-8"}) == "ja"
+    assert detect_lang({"LANG": "C.UTF-8"}) == "en"
+    assert detect_lang({"LC_ALL": "en_US.UTF-8", "LANG": "ja_JP.UTF-8"}) == "en"
+    assert detect_lang({}) == "en"
