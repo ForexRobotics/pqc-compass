@@ -1,7 +1,5 @@
 # Changelog
 
-## Unreleased
-
 ## 0.1.0
 
 First public release: a post-quantum crypto inventory for TLS and SSH
