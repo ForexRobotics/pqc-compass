@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Third-party actions are pinned to full commit SHAs so a moved or hijacked tag
+# cannot change what runs here; Dependabot proposes updates. Runners are pinned
+# to explicit releases so a label change cannot alter the tested set silently.
+
+jobs:
+  # Job names are meant to be required status checks in the `protect main`
+  # ruleset - keep them stable.
+  lint-and-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install '.[dev]'
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Tests (pytest)
+        run: pytest -q
+
+      - name: Smoke test
+        run: |
+          pqc-compass --version
+          pqc-compass local -q -o /tmp/local.md && test -s /tmp/local.md
+          pqc-compass local -q -f cbom -o /tmp/cbom.json && test -s /tmp/cbom.json
+          pqc-compass local -q -f json --lang en | python -c \
+            'import json,sys; d=json.load(sys.stdin); assert d["schema_version"] == 1'
+
+  # The distros PQC Compass is deployed on, each with its own packaged python3,
+  # cryptography and PyYAML (the way a sysadmin installs it).
+  distro-smoke:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "debian:13", "alpine:3.22"]
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install distro python and dependencies
+        run: |
+          . /etc/os-release && echo "$PRETTY_NAME"
+          if command -v apk >/dev/null; then
+            apk add --no-cache python3 py3-cryptography py3-yaml openssl openssh-client
+          else
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -q
+            apt-get install -y -q python3 python3-venv python3-cryptography python3-yaml \
+              openssl openssh-client
+          fi
+          python3 --version
+          python3 -m venv --system-site-packages /tmp/sc
+          /tmp/sc/bin/pip install --no-deps .
+          /tmp/sc/bin/pip install pytest
+
+      - name: Tests (pytest)
+        run: /tmp/sc/bin/python -m pytest -q
+
+      - name: Smoke test
+        run: |
+          S=/tmp/sc/bin/pqc-compass
+          $S --version
+          $S local -q
+          $S local -q -f cbom -o /tmp/cbom.json && test -s /tmp/cbom.json
+
+  # Live TLS and SSH servers on a disposable runner: a Go TLS server (hybrid,
+  # classic-only, TLS 1.2-only) and OpenSSH (default and classic-only). Ubuntu
+  # 26.04 ships Go >= 1.24 (X25519MLKEM768) and OpenSSH 10 (mlkem768x25519).
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Live scan integration test
+        run: sudo --preserve-env=CI ci/integration.sh "$GITHUB_WORKSPACE"

@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pqc-compass"
+version = "0.1.0"
+description = "Post-quantum cryptography inventory scanner: finds quantum-vulnerable and lattice-only crypto, emits a CycloneDX CBOM."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Forex Robotics Co., Ltd." }]
+keywords = ["security", "post-quantum", "pqc", "cbom", "cyclonedx", "ml-kem", "tls", "ssh", "crypto-inventory"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: System Administrators",
+  "Intended Audience :: Information Technology",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Topic :: Security :: Cryptography",
+]
+# Two dependencies only: cryptography (X.509 parsing, never key material) and
+# PyYAML (the rules file). Both ship as distro packages on Ubuntu/Debian/Alpine.
+dependencies = [
+  "cryptography>=3.4",
+  "PyYAML>=5.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff"]
+
+[project.urls]
+Homepage = "https://github.com/ForexRobotics/pqc-compass"
+Issues = "https://github.com/ForexRobotics/pqc-compass/issues"
+Changelog = "https://github.com/ForexRobotics/pqc-compass/blob/main/CHANGELOG.md"
+
+[project.scripts]
+pqc-compass = "pqc_compass.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pqc_compass = ["rules/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+  # A scanner must survive one bad host or file and keep going.
+  "B904",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Report templates and rule tables have long literal lines by design.
+"src/pqc_compass/output/__init__.py" = ["E501"]

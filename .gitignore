@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.ruff_cache/
+.pytest_cache/
+# scan output
+*.cbom.json
+report*.md
+!README*.md
+# Go test server binary
+tests/servers/tls/tlsserver

@@ -1,0 +1,113 @@
+name: Publish & announce
+
+# On a version tag (e.g. v0.2.0):
+#   1. build + publish to PyPI via Trusted Publishing (OIDC) — no stored token.
+#   2. create a GitHub Release from the matching CHANGELOG section.
+#   3. announce it to Discord (only if a DISCORD_WEBHOOK secret is set).
+#
+# One-time PyPI setup: create the project (or a "pending publisher") at
+# https://pypi.org/manage/account/publishing/ with:
+#   owner = ForexRobotics, repo = pqc-compass, workflow = publish.yml,
+#   environment = pypi
+#
+# One-time Discord setup (optional — the announce step is skipped without it):
+#   In the target Discord channel: Edit Channel -> Integrations -> Webhooks ->
+#   New Webhook -> copy the URL. Then add it as a repo secret named
+#   DISCORD_WEBHOOK (Settings -> Secrets and variables -> Actions).
+
+# Third-party actions are pinned to full commit SHAs so a moved
+# or hijacked tag cannot change what runs here; Dependabot proposes updates.
+# Runners are pinned too (ubuntu-latest moved to 26.04 on 2026-10-19), so a
+# label change cannot alter the release build silently.
+
+on:
+  push:
+    tags:
+      - "v*"
+  # Started by release-tag.yml on the new tag: a tag pushed with
+  # GITHUB_TOKEN does not trigger `push`. Only tag refs get past `build`.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: Check metadata
+        run: |
+          python -m pip install twine
+          twine check dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write   # required for Trusted Publishing (OIDC)
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  announce:
+    needs: publish          # only announce once the package is actually live
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write       # create the GitHub Release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Extract release notes from CHANGELOG
+        id: notes
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="## $VERSION" \
+            '$0==v{f=1;next} /^## /&&f{exit} f{print}' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "See the changelog and the release page." > notes.md
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "PQC Compass ${{ steps.notes.outputs.version }}" \
+            --notes-file notes.md \
+          || gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "PQC Compass ${{ steps.notes.outputs.version }}" \
+            --notes-file notes.md
+      - name: Announce to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        if: ${{ env.DISCORD_WEBHOOK != '' }}
+        run: |
+          VERSION="${{ steps.notes.outputs.version }}"
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+          NOTES="$(head -c 1400 notes.md)"
+          MSG="$(printf '**PQC Compass %s** released :compass:\n\n%s\n\n%s' \
+            "$VERSION" "$NOTES" "$URL")"
+          jq -n --arg c "$MSG" '{content: $c}' > payload.json
+          curl -sS -X POST -H "Content-Type: application/json" \
+            -d @payload.json "$DISCORD_WEBHOOK"

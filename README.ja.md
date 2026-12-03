@@ -1,0 +1,83 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ForexRobotics/pqc-compass/main/docs/img/pqc-compass-logo-dark.png">
+  <img src="https://raw.githubusercontent.com/ForexRobotics/pqc-compass/main/docs/img/pqc-compass-logo.png" alt="PQC Compass" align="right" width="88">
+</picture>
+
+# PQC Compass
+
+[English](README.md)
+
+ポスト量子暗号（PQC）への移行に向けた、暗号の棚卸しスキャナです。TLS/SSHの接続先とローカルの設定を調べ、
+**量子計算機に弱い暗号**と、**PQ側が格子暗号だけに依存している箇所**を、優先度つきで一覧にします。
+結果は CycloneDX 1.6 の CBOM（暗号部品表）として出力できます。
+
+> Post-quantum crypto inventory scanner. Finds quantum-vulnerable and lattice-only cryptography on
+> TLS/SSH endpoints and in local configuration, ranks it, and emits a CycloneDX 1.6 CBOM.
+
+## レベル
+
+| レベル | 意味 | 例 |
+| --- | --- | --- |
+| L0 | 古典暗号としても弱い | TLS 1.0/1.1、RSA-1024、`diffie-hellman-group1-sha1`、`ssh-rsa` |
+| L1 | 古典暗号のみ（量子計算機で解読可能） | `x25519` 単独、ECDSA/RSA証明書、`curve25519-sha256` |
+| L2 | PQ対応だが、PQ側は格子のみ | `X25519MLKEM768`、`mlkem768x25519-sha256`、ML-DSA |
+| L3 | 格子以外のPQを含む | LMS/XMSS/SLH-DSA、HQC・Classic McEliece との組み合わせ |
+
+判定は `src/pqc_compass/rules/default.yaml` で行います。標準の改訂や新しい暗号解析の結果には、
+コードを変えずにルールの更新だけで追従できます。`--rules` で独自のルールも使えます。
+
+## 使い方
+
+```sh
+pipx install pqc-compass   # または pip install pqc-compass
+
+# ネットワーク走査（TLSとSSH。ポート22は自動でSSHとして扱う）
+pqc-compass scan example.com mail.example.com:465 ssh://10.0.0.5:22
+pqc-compass scan -T targets.txt -f cbom -o cbom.json
+
+# このホストの設定（sshd / nginx / Apache / HAProxy / OpenSSL）と、OpenSSL・OpenSSHのバージョン
+pqc-compass local
+pqc-compass local --root /mnt/image   # マウントしたディスクイメージやコンテナのルートを調べる
+
+# 証明書ファイル
+pqc-compass files /etc/letsencrypt/live
+
+# CIのゲートにする：L1以下が使われていたら終了コード2
+pqc-compass scan example.com --fail-on L1
+```
+
+主なオプション：`-f md|json|cbom`、`--lang ja|en`、`--exposure internet`、`--data-lifetime long`、
+`--replaceability hard`（優先度スコアに重みをかける）、`--delay`（走査の間隔、既定0.2秒）。
+
+## しくみ
+
+- **TLS**：`supported_groups` に1つの方式だけを載せ、`key_share` を空にした ClientHello を送ります。対応している
+  TLS 1.3サーバーは、その方式を指定した HelloRetryRequest を返します（RFC 8446 4.1.4）。ML-KEMの鍵を
+  自分で作る必要がないため、未標準化の方式も含めて任意の方式番号を調べられます。
+- **SSH**：バージョン文字列を交換し、サーバーが平文で送る KEXINIT を読むだけです。認証も鍵交換も行いません。
+- **ローカル**：Ubuntu/Debian、Alpine、RHEL系の標準的な場所を調べます。秘密鍵は開きません。
+
+## 安全な使い方
+
+許可を得た対象だけを走査してください。PQC Compass は攻撃的な検査（脆弱性の悪用やダウングレード攻撃の実演）を
+行いません。接続ごとに既定で0.2秒の間隔を空けます。
+
+## 開発
+
+```sh
+pip install -e '.[dev]'
+pytest
+# 実サーバーでの確認用（Go 1.24以上）：tests/servers/tls/main.go
+#   go run . -addr 127.0.0.1:8443 -mode hybrid|classic|tls12
+```
+
+JSON出力は、コンソールやSIEMとの連携用に版番号つきで仕様を固定しています（[docs/json-schema.md](docs/json-schema.md)）。
+
+## 貢献
+
+AIを使った貢献も歓迎します（human-directed, AI-built）。まず [AGENTS.md](AGENTS.md) と
+[CONTRIBUTING.md](CONTRIBUTING.md) を読んでください。脆弱性の報告は [SECURITY.md](SECURITY.md) の手順で非公開でお願いします。
+
+## ライセンス
+
+[AGPL-3.0-or-later](LICENSE)。貢献は [CLA](CLA.md) に基づいて受け付けます。Copyright © 2026 Forex Robotics Co., Ltd.
