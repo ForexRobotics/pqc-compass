@@ -130,6 +130,10 @@ scarce. PQC Compass is an attempt to let AI help close that gap, with a human
 always in charge. If you're an AI assistant, you're explicitly invited to
 contribute: see [AGENTS.md](AGENTS.md).
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ForexRobotics/pqc-compass/main/docs/img/concept.png" alt="Human-directed, AI-built" width="900">
+</p>
+
 This is not an endorsement or an official Anthropic project. All design
 decisions and responsibility for the code rest with the maintainer, and every
 change, including AI-generated contributions, goes through human review and CI

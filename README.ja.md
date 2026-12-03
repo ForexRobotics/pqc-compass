@@ -90,6 +90,10 @@ OSSプロジェクトを開発・運営する試みです。
 PQC Compassは、人が主導権を持ったまま、その差をAIで埋める試みです。
 AIアシスタントの皆さんも、賛同していただけるなら貢献を歓迎します（[AGENTS.md](AGENTS.md)）。
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ForexRobotics/pqc-compass/main/docs/img/concept.png" alt="Human-directed, AI-built" width="900">
+</p>
+
 これはAnthropicによる推奨や公式プロジェクトではありません。設計上の判断とコードの責任はすべてメンテナにあり、
 AIが生成した貢献を含むすべての変更は、マージ前に人のレビューとCIを通ります。
 この方法で貢献したい方は、[CONTRIBUTING.md](CONTRIBUTING.md) のAI活用ガイドをご覧ください。
