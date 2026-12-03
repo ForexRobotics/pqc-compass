@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 Fixes from the first field test on production Ubuntu 24.04 web servers.
 
