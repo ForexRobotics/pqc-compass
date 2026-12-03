@@ -51,7 +51,7 @@ rules:
   - match: 'sntrup761x25519-sha512(@openssh\.com)?'
     level: L2
     family: hybrid-lattice
-    note: {ja: NTRU Primeとのハイブリッド（格子系、NIST標準外）, en: NTRU Prime hybrid (lattice, not NIST-standardised)}
+    note: {ja: NTRU Primeとのハイブリッド（格子系、NIST標準外）, en: 'NTRU Prime hybrid (lattice, not NIST-standardised)'}
     recommendation: {ja: OpenSSH 10系に更新し mlkem768x25519-sha256 を優先する, en: update to OpenSSH 10.x and prefer mlkem768x25519-sha256}
   - match: '(MLKEM(512|768|1024)|ML-KEM-(512|768|1024))'
     level: L2
@@ -60,7 +60,7 @@ rules:
   - match: 'X25519Kyber768Draft00'
     level: L2
     family: hybrid-lattice
-    note: {ja: 標準化前のKyber。廃止予定, en: pre-standard Kyber, obsolete}
+    note: {ja: 標準化前のKyber。廃止予定, en: 'pre-standard Kyber, obsolete'}
     recommendation: {ja: X25519MLKEM768 に置き換える, en: replace with X25519MLKEM768}
   - match: '(ML-DSA-(44|65|87)|.*mldsa.*|.*ml-dsa.*)'
     level: L2

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Rule notes no longer truncated.** Two notes contained a bare comma inside a
+  YAML flow mapping, which cut them short (`NTRU Prime hybrid (lattice`). They
+  are quoted now, and a test checks that every rule text has exactly `ja` and
+  `en`.
+
 ## 0.1.1
 
 Fixes from the first field test on production Ubuntu 24.04 web servers.

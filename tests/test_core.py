@@ -258,3 +258,19 @@ def test_nginx_http_level_protocols_without_override_stay_l0(tmp_path: Path):
         "http {\n    ssl_protocols TLSv1 TLSv1.2;\n    server {\n        listen 443 ssl;\n    }\n}\n")
     obs = configs.scan_local(str(tmp_path), include_libraries=False)
     assert [o.role for o in obs if o.algorithm == "TLS1.0"] == ["configured"]
+
+
+def test_rule_texts_are_complete():
+    # A bare comma inside a YAML flow mapping ({ja: ..., en: a, b}) silently
+    # splits the value and truncates the note. Every text must be ja/en only.
+    import yaml
+    from importlib import resources
+
+    data = yaml.safe_load(resources.files("pqc_compass.rules").joinpath("default.yaml").read_text("utf-8"))
+    for rule in data["rules"]:
+        for key in ("note", "recommendation"):
+            text = rule.get(key)
+            if text is None:
+                continue
+            assert set(text) == {"ja", "en"}, (rule["match"], key, text)
+            assert all(isinstance(v, str) and v for v in text.values()), (rule["match"], key, text)
