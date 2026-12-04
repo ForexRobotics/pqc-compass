@@ -200,3 +200,32 @@ def follow_includes(plugin: Plugin, root: str = "") -> set[str] | None:
                 else:
                     queue.append(hp)
     return seen
+
+
+# --- asking a service's own tools ---------------------------------------------------
+
+def on_this_host(paths: list[Path], prefix: str) -> bool:
+    """True when the files are this machine's own (not under --root), so the
+    service's read-only query tool (postconf, doveconf, ...) describes them."""
+    return bool(paths) and str(paths[0]).startswith(prefix)
+
+
+def run_tool(cmd: list[str], timeout: float = 5.0) -> str | None:
+    """Run a read-only query tool; None if it is missing or fails."""
+    import shutil
+    import subprocess
+
+    if not shutil.which(cmd[0]):
+        return None
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def versions_from(minimum: str) -> list[str]:
+    """A minimum TLS version -> the versions it allows (TLSv1.2 -> TLS1.2, TLS1.3)."""
+    order = ["TLS1.0", "TLS1.1", "TLS1.2", "TLS1.3"]
+    name = PROTO_NAMES.get(minimum.strip().lower())
+    return order[order.index(name):] if name in order else []

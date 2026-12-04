@@ -17,9 +17,11 @@ import socket
 import ssl
 import struct
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..model import CERTIFICATE, KEX, PROTOCOL, Observation
+from .starttls import DIALECTS, StartTLSError
 
 # --- registries -------------------------------------------------------------
 
@@ -229,13 +231,21 @@ def parse_server_hello(body: bytes) -> HelloResult:
     return HelloResult(kind, version=version, group=group, cipher_suite=suite)
 
 
-def send_hello(host: str, port: int, record: bytes, timeout: float) -> HelloResult:
+def send_hello(host: str, port: int, record: bytes, timeout: float,
+               starttls: Callable[[socket.socket], None] | None = None) -> HelloResult:
     try:
         with socket.create_connection((host, port), timeout=timeout) as s:
             s.settimeout(timeout)
+            if starttls:
+                starttls(s)
             s.sendall(record)
-            return _read_first_handshake(s)
-    except (OSError, ConnectionError, struct.error, IndexError) as e:
+            try:
+                return _read_first_handshake(s)
+            except ConnectionError:
+                # Some servers (Dovecot, for one) reject a ClientHello by closing the
+                # connection without an alert: that is a "no", not a network failure.
+                return HelloResult("alert", alert="closed_without_alert")
+    except (OSError, ConnectionError, struct.error, IndexError, StartTLSError) as e:
         return HelloResult("error", error=str(e) or e.__class__.__name__)
 
 
@@ -252,14 +262,19 @@ class TLSReport:
 
 
 def probe_tls(host: str, port: int = 443, *, timeout: float = 5.0,
-              delay: float = 0.1, groups: list[str] | None = None) -> TLSReport:
-    target = f"tls://{host}:{port}"
+              delay: float = 0.1, groups: list[str] | None = None,
+              scheme: str = "tls", starttls: str | None = None) -> TLSReport:
+    """Probe a TLS endpoint. `starttls` ("smtp", "imap", "pop3") runs that
+    protocol's plaintext STARTTLS exchange on every connection first; `scheme`
+    only labels the target (e.g. "smtp://host:25")."""
+    target = f"{scheme}://{host}:{port}"
+    upgrade = DIALECTS[starttls] if starttls else None
     rep = TLSReport(target)
     groups = groups or list(GROUPS)
 
     # 1. which group does the server pick for a modern client?
     offer = [GROUPS[g] for g in MODERN_CLIENT_ORDER]
-    r = send_hello(host, port, build_client_hello(host, groups=offer), timeout)
+    r = send_hello(host, port, build_client_hello(host, groups=offer), timeout, upgrade)
     if r.kind == "hrr" and r.group is not None:
         rep.preferred_group = GROUP_NAMES.get(r.group, f"0x{r.group:04x}")
         rep.versions["TLS1.3"] = True
@@ -275,7 +290,7 @@ def probe_tls(host: str, port: int = 443, *, timeout: float = 5.0,
     if rep.versions.get("TLS1.3"):
         for name in groups:
             time.sleep(delay)
-            r = send_hello(host, port, build_client_hello(host, groups=[GROUPS[name]]), timeout)
+            r = send_hello(host, port, build_client_hello(host, groups=[GROUPS[name]]), timeout, upgrade)
             rep.groups[name] = r.kind == "hrr" and r.group == GROUPS[name]
             if r.kind == "error":
                 rep.errors.append(f"{name}: {r.error}")
@@ -285,25 +300,29 @@ def probe_tls(host: str, port: int = 443, *, timeout: float = 5.0,
         time.sleep(delay)
         rec = build_client_hello(host, version=VERSIONS[vname],
                                  groups=[GROUPS["x25519"], GROUPS["secp256r1"], GROUPS["secp384r1"]])
-        r = send_hello(host, port, rec, timeout)
+        r = send_hello(host, port, rec, timeout, upgrade)
         rep.versions[vname] = r.kind == "server_hello" and r.version == VERSIONS[vname]
 
     # 4. leaf certificate
-    rep.certificate = fetch_certificate(host, port, timeout)
+    rep.certificate = fetch_certificate(host, port, timeout, upgrade)
     return rep
 
 
-def fetch_certificate(host: str, port: int, timeout: float) -> dict | None:
+def fetch_certificate(host: str, port: int, timeout: float,
+                      starttls: Callable[[socket.socket], None] | None = None) -> dict | None:
     """Fetch the leaf certificate (no validation: inventory only)."""
     try:
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         with socket.create_connection((host, port), timeout=timeout) as raw:
+            raw.settimeout(timeout)
+            if starttls:
+                starttls(raw)
             sni = None if _is_ip(host) else host
             with ctx.wrap_socket(raw, server_hostname=sni) as s:
                 der = s.getpeercert(binary_form=True)
-    except (OSError, ssl.SSLError) as e:
+    except (OSError, ssl.SSLError, StartTLSError) as e:
         return {"error": str(e)}
     if not der:
         return None

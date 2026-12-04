@@ -70,6 +70,26 @@ actions:
           In {where}, change the line to:
           `SSLProtocol -all +TLSv1.2 +TLSv1.3`
           Apply: `sudo apachectl configtest && sudo systemctl reload apache2` (`httpd` on RHEL)
+      postfix:
+        ja: |
+          {where} に設定します（Postfix 3.6 以上の書き方）。
+          `smtpd_tls_mandatory_protocols = >=TLSv1.2`（TLS を必須にしている受付、たとえば submission 用）
+          `smtpd_tls_protocols = >=TLSv1.2`（25番ポートの任意TLS）
+          25番ポートで TLS 1.0/1.1 を外すと、それしか話せない送信元は TLS を使わず平文で送ってくるようになります。外すかどうかは運用方針で決めてください。
+          反映：`sudo postfix reload`
+        en: |
+          In {where} (Postfix 3.6+ syntax):
+          `smtpd_tls_mandatory_protocols = >=TLSv1.2` (where TLS is required, e.g. submission)
+          `smtpd_tls_protocols = >=TLSv1.2` (opportunistic TLS on port 25)
+          On port 25, senders that only speak TLS 1.0/1.1 will then send in plaintext instead; decide by your own policy.
+          Apply: `sudo postfix reload`
+      dovecot:
+        ja: |
+          `/etc/dovecot/conf.d/10-ssl.conf` に `ssl_min_protocol = TLSv1.2` を設定します。
+          反映：`sudo doveadm reload`
+        en: |
+          In `/etc/dovecot/conf.d/10-ssl.conf`, set `ssl_min_protocol = TLSv1.2`.
+          Apply: `sudo doveadm reload`
       openssl:
         ja: |
           {where} の `MinProtocol` を `TLSv1.2` にします。この設定を読むすべてのプログラムに効くので、影響範囲を確認してから変更してください。
@@ -81,6 +101,43 @@ actions:
     verify:
       ja: "`pqc-compass scan {scan_targets}` で TLS1.0 / TLS1.1 が出ないこと"
       en: "`pqc-compass scan {scan_targets}` no longer lists TLS1.0 / TLS1.1"
+
+  enable-tls:
+    effort: low
+    risk: low
+    title:
+      ja: "TLS を有効にする"
+      en: "Turn TLS on"
+    why:
+      ja: "{where} は TLS を使わない設定です。メールやパスワードが平文で流れ、量子計算機を待たずに読めてしまいます。"
+      en: "{where} runs without TLS: mail and passwords cross the network in plaintext, readable today, no quantum computer needed."
+    variants:
+      postfix:
+        ja: |
+          `/etc/postfix/main.cf` で TLS を有効にし、証明書を指定します。
+          `smtpd_tls_security_level = may`
+          `smtpd_tls_cert_file = /etc/letsencrypt/live/<ドメイン>/fullchain.pem`
+          `smtpd_tls_key_file = /etc/letsencrypt/live/<ドメイン>/privkey.pem`
+          反映：`sudo postfix reload`
+        en: |
+          In `/etc/postfix/main.cf`, turn TLS on and point it at your certificate:
+          `smtpd_tls_security_level = may`
+          `smtpd_tls_cert_file = /etc/letsencrypt/live/<domain>/fullchain.pem`
+          `smtpd_tls_key_file = /etc/letsencrypt/live/<domain>/privkey.pem`
+          Apply: `sudo postfix reload`
+      dovecot:
+        ja: |
+          `/etc/dovecot/conf.d/10-ssl.conf` で `ssl = required`（または `yes`）にし、`ssl_cert` / `ssl_key` を指定します。
+          反映：`sudo doveadm reload`
+        en: |
+          In `/etc/dovecot/conf.d/10-ssl.conf`, set `ssl = required` (or `yes`) and `ssl_cert` / `ssl_key`.
+          Apply: `sudo doveadm reload`
+      generic:
+        ja: "{where} で TLS を有効にします。"
+        en: "Turn TLS on for {where}."
+    verify:
+      ja: "`pqc-compass scan {scan_targets}` で TLS の結果が出ること"
+      en: "`pqc-compass scan {scan_targets}` shows TLS results"
 
   disable-weak-ssh:
     effort: low

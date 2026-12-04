@@ -148,7 +148,9 @@ def _infer_defaults(by_plugin, libs) -> list[Observation]:
         live = [o for o in observations if o.role != "unused"]
         if plugin.one_config:
             if found and not any(o.category == KEX for o in live):
-                out.append(_default(f"file://{found[0]}", plugin.name, alg, lib))
+                main = next((p for p in found if str(p).endswith(tuple(plugin.entry))), found[0]) \
+                    if plugin.entry else found[0]
+                out.append(_default(f"file://{main}", plugin.name, alg, lib))
             continue
         targets = dict.fromkeys(o.target for o in live)
         with_kex = {o.target for o in live if o.category == KEX}
