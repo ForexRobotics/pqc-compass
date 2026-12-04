@@ -73,4 +73,23 @@ sys.exit(0 if all(ok) else 1)
 PY
 echo "== plan"
 grep '^### ' "$WORK/plan.md"
+
+echo "== experiment: X25519MLKEM768 in Postfix's tls_eecdh_auto_curves"
+# Evidence for the plan's Postfix advice: does putting the hybrid group in
+# Postfix's own curve list make SMTP negotiate it? Restored afterwards.
+ORIG="$(postconf -h tls_eecdh_auto_curves)"
+postconf -e "tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1 secp384r1"
+postfix reload >/dev/null 2>&1 || true
+sleep 2
+"$PC" scan -q --delay 0 -f json -o "$WORK/exp.json" smtp://127.0.0.1 || true
+"$WORK/venv/bin/python" - "$WORK/exp.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+neg = [f["algorithm"] for f in d["findings"] if f["role"] == "negotiated" and f["category"] == "key-exchange"]
+print(f"fact: with X25519MLKEM768 first in tls_eecdh_auto_curves, smtp negotiates {neg} errors={d['errors']}")
+PY
+grep -h "warning.*\(curve\|group\|eecdh\)" /var/log/mail.log 2>/dev/null | tail -3 | sed 's/^/fact: postfix log: /' || true
+journalctl -u postfix --no-pager -n 50 2>/dev/null | grep -i "warning.*\(curve\|group\|eecdh\)" | tail -3 | sed 's/^/fact: postfix journal: /' || true
+postconf -e "tls_eecdh_auto_curves = $ORIG"
+postfix reload >/dev/null 2>&1 || true
 echo "integration-mail: all checks passed"
