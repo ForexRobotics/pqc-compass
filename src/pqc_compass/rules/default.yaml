@@ -21,7 +21,7 @@
 version: 1
 scoring:
   base: {L0: 100, L1: 70, L2: 30, L3: 5, INFO: 0}
-  role_weight: {negotiated: 1.0, in-use: 1.0, configured: 1.0, default: 1.0, installed: 0.8, supported: 0.3, offered: 0.3, overridden: 0.3, chain: 0.2}
+  role_weight: {negotiated: 1.0, in-use: 1.0, configured: 1.0, default: 1.0, installed: 0.8, supported: 0.3, offered: 0.3, overridden: 0.3, chain: 0.2, unused: 0.1}
   supported_L0_weight: 0.8   # a weak option that is merely enabled still invites downgrade
   # Key exchange is exposed to harvest-now-decrypt-later today; signatures only
   # matter once a quantum computer exists (except long-lived roots of trust).

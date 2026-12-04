@@ -206,12 +206,12 @@ class Planner:
         actions += self._restrict_groups(upgrade)
         actions += self._watch()
         fixes = sorted((a for a in actions if a.kind == "fix"), key=lambda a: -a.score)
-        # an action that must wait for another goes right after it
-        for a in [a for a in fixes if a.order_after]:
-            before = next((b for b in fixes if b.id == a.order_after), None)
-            if before:
-                fixes.remove(a)
-                fixes.insert(fixes.index(before) + 1, a)
+        # Actions that must wait for another come after everything that can be done
+        # now (field test: "pin groups after the upgrade" sat above "disable TLS 1.0",
+        # which can be done today).
+        now = [a for a in fixes if not a.order_after or not any(b.id == a.order_after for b in fixes)]
+        later = [a for a in fixes if a not in now]
+        fixes = now + later
         watches = sorted((a for a in actions if a.kind == "watch"), key=lambda a: -a.score)
         return fixes + watches
 
