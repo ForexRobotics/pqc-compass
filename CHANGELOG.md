@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **`pqc-compass plan`: from report to action.** Groups findings into actions
   with steps that match the host's OS and server, ordered by value, each with a
