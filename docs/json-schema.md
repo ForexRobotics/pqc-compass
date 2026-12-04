@@ -42,6 +42,25 @@ Current version: **1**
 | `recommendation` | string | suggested action in the report language, may be empty |
 | `detail` | object | protocol-specific extras (certificate subject, config line, server rank, banner, ...). Keys may be added at any time |
 
+## Plan JSON (`pqc-compass plan -f json`)
+
+The same top-level fields as a report (`schema_version`, `tool`, `generated`,
+`summary`, `posture`, `findings`, `errors`), so a plan file can be passed to the
+next run as `--previous`, plus:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | `"plan"` |
+| `actions[]` | array | ordered: `kind` `fix` first by value, then `watch` |
+| `actions[].id` | string | stable identifier from `rules/actions.yaml`, e.g. `os-upgrade-for-pq` |
+| `actions[].title`, `why`, `steps` | string | Markdown, in the report language |
+| `actions[].verify` | string[] | checks to run afterwards |
+| `actions[].effort`, `risk` | string | `low`, `medium`, `high` |
+| `actions[].score` | number | ordering value |
+| `actions[].after` | string or null | id of an action that must be done first |
+| `actions[].targets`, `findings` | array | what the action addresses |
+| `progress` | object or null | with `--previous`: `before` / `after` counts per level, `resolved`, `new`, `improved` |
+
 `note` and `recommendation` follow `--lang`. Everything else is
 language-neutral, so consoles should key on `level`, `category`, `family` and
 `algorithm`.

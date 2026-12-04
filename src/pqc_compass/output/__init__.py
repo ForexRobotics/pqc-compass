@@ -186,3 +186,129 @@ def to_markdown(findings: list[Finding], posture: dict, errors: list[str], lang:
     if errors:
         out += ["", f"## {t['errors']}", ""] + [f"- {_esc(e)}" for e in errors]
     return "\n".join(out) + "\n"
+
+
+# --- action plan (pqc-compass plan) ------------------------------------------------
+
+_P = {
+    "ja": {
+        "title": "PQC Compass 対応計画", "generated": "作成日時", "host": "対象ホスト",
+        "stand": "現在の状態", "progress": "前回からの変化", "since": "前回",
+        "before": "前回", "after": "今回", "resolved": "解消した項目", "new": "新しく見つかった項目",
+        "todo": "対応すること", "watch": "継続して見ておくこと", "effort": "手間", "risk": "リスク",
+        "fixes": "対象の検出", "where": "対象", "steps": "手順", "check": "確認",
+        "after_n": "#{n} のあとに行ってください。", "none": "対応が必要な項目はありません。",
+        "target": "対象", "kex": "鍵交換", "auth": "認証", "overall": "総合",
+        "lead": "{n} 件の対応（今やること {fix} 件、継続して見ておくこと {watch} 件）。上から順に進めると効果が大きい順になります。",
+        "errors": "エラー",
+    },
+    "en": {
+        "title": "PQC Compass action plan", "generated": "Generated", "host": "Host",
+        "stand": "Where you stand", "progress": "Progress", "since": "since",
+        "before": "Before", "after": "Now", "resolved": "Resolved", "new": "New",
+        "todo": "Do these", "watch": "Keep an eye on", "effort": "Effort", "risk": "Risk",
+        "fixes": "Addresses", "where": "Where", "steps": "Steps", "check": "Check",
+        "after_n": "Do this after #{n}.", "none": "Nothing needs doing.",
+        "target": "Target", "kex": "Key exchange", "auth": "Authentication", "overall": "Overall",
+        "lead": "{n} actions ({fix} to do, {watch} to keep an eye on), most valuable first.",
+        "errors": "Errors",
+    },
+}
+
+
+def _paragraphs(text: str) -> str:
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if any(ln.lstrip()[:3].rstrip(". ").isdigit() for ln in lines):
+        return "\n".join(lines)          # a numbered list keeps its single line breaks
+    return "\n\n".join(lines)
+
+
+def _fix_counts(action) -> str:
+    c = Counter(f.level for f in action.findings if f.level in ("L0", "L1", "L2"))
+    return ", ".join(f"{lv}×{c[lv]}" for lv in ("L0", "L1", "L2") if c[lv])
+
+
+def _host_line(findings) -> str | None:
+    os_name = next((f.observation.detail.get("pretty_name") or f.observation.algorithm
+                    for f in findings if f.observation.category == "os"), None)
+    libs = [f.observation.algorithm.replace("-", " ") for f in findings
+            if f.observation.category == "library"]
+    parts = ([os_name] if os_name else []) + sorted(libs)
+    return " · ".join(parts) if parts else None
+
+
+def to_plan_markdown(actions, findings, posture_map, prog, errors, lang: str = "ja") -> str:
+    t = _P.get(lang, _P["en"])
+    fixes = [a for a in actions if a.kind == "fix"]
+    watches = [a for a in actions if a.kind == "watch"]
+    out = [f"# {t['title']}", "", f"{t['generated']}: {_now()}"]
+    host = _host_line(findings)
+    if host:
+        out[-1] += "  "                  # Markdown line break
+        out.append(f"{t['host']}: {host}")
+    out += ["", t["lead"].format(n=len(actions), fix=len(fixes), watch=len(watches)), ""]
+
+    rows = [(k, p) for k, p in sorted(posture_map.items()) if p["overall"]]
+    if rows:
+        out += [f"## {t['stand']}", "", f"| {t['target']} | {t['kex']} | {t['auth']} | {t['overall']} |",
+                "| --- | --- | --- | --- |"]
+        out += [f"| {_esc(k)} | {p['key_exchange'] or '-'} | {p['authentication'] or '-'} | **{p['overall']}** |"
+                for k, p in rows]
+        out.append("")
+
+    if prog:
+        out += [f"## {t['progress']}" + (f" ({t['since']} {prog['previous_generated']})"
+                                         if prog.get("previous_generated") else ""), "",
+                "| | L0 | L1 | L2 |", "| --- | --- | --- | --- |",
+                f"| {t['before']} | " + " | ".join(str(prog["before"][lv]) for lv in ("L0", "L1", "L2")) + " |",
+                f"| {t['after']} | " + " | ".join(str(prog["after"][lv]) for lv in ("L0", "L1", "L2")) + " |", ""]
+        for key in ("resolved", "new"):
+            if prog[key]:
+                out.append(f"**{t[key]}**: " + ", ".join(
+                    f"{d['algorithm']} ({d['level']}, {d['target']})" for d in prog[key][:10])
+                    + (" …" if len(prog[key]) > 10 else ""))
+                out.append("")
+
+    def render(section_title, items, start):
+        if not items:
+            return []
+        lines = [f"## {section_title}", ""]
+        for i, a in enumerate(items, start):
+            lines += [f"### {i}. {a.title}", ""]
+            meta = f"**{t['effort']}**: {a.effort_label} · **{t['risk']}**: {a.risk_label}"
+            counts = _fix_counts(a)
+            if counts:
+                meta += f" · **{t['fixes']}**: {counts}"
+            lines += [meta, "", _paragraphs(a.why), ""]
+            if a.order_after:
+                n = next((j for j, b in enumerate(actions, 1) if b.id == a.order_after), None)
+                if n:
+                    lines += [f"> {t['after_n'].format(n=n)}", ""]
+            lines += [f"**{t['steps']}**", "", _paragraphs(a.steps), ""]
+            if a.verify:
+                lines += [f"**{t['check']}**", ""] + [f"- {v}" for v in a.verify] + [""]
+        return lines
+
+    if not actions:
+        out += [t["none"], ""]
+    out += render(t["todo"], fixes, 1)
+    out += render(t["watch"], watches, len(fixes) + 1)
+    if errors:
+        out += [f"## {t['errors']}", ""] + [f"- {_esc(e)}" for e in errors] + [""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def to_plan_json(actions, findings, posture_map, prog, errors) -> str:
+    """Plan JSON. It also carries the findings, so it can be used as --previous."""
+    return json.dumps({
+        "schema_version": JSON_SCHEMA_VERSION,
+        "kind": "plan",
+        "tool": {"name": "pqc-compass", "version": __version__},
+        "generated": _now(),
+        "summary": dict(Counter(f.level for f in findings)),
+        "posture": posture_map,
+        "actions": [a.to_dict() for a in actions],
+        "progress": prog,
+        "findings": [f.to_dict() for f in findings],
+        "errors": errors,
+    }, ensure_ascii=False, indent=2)

@@ -88,7 +88,12 @@ or a configuration manager. It never changes anything.
   cover Ubuntu/Debian, Alpine and RHEL.
 - `src/pqc_compass/rules/`: the YAML rules and the engine (levels, scores,
   per-target posture).
-- `src/pqc_compass/output/`: JSON, CycloneDX 1.6 CBOM, Markdown (en/ja).
+- `src/pqc_compass/plan.py` and `src/pqc_compass/rules/actions.yaml`: `pqc-compass plan`.
+  The code decides which action applies to which findings; the YAML holds what
+  to say (steps, effort, risk) and the distro releases verified in CI. Only
+  name an upgrade target whose OpenSSL/OpenSSH you have seen on that distro's
+  own packages.
+- `src/pqc_compass/output/`: JSON, CycloneDX 1.6 CBOM, Markdown (en/ja), plan.
 - `src/pqc_compass/cli.py`: `scan`, `local`, `files`.
 - `tests/servers/tls/main.go`: a Go TLS test server (hybrid / classic /
   TLS 1.2-only) used by `ci/integration.sh`.

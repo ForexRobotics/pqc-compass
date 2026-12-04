@@ -223,6 +223,22 @@ def _version_of(cmd: list[str]) -> str | None:
     return (r.stdout or r.stderr).strip().splitlines()[0] if (r.stdout or r.stderr) else None
 
 
+def scan_os(root: str = "") -> list[Observation]:
+    """The distribution and release, from /etc/os-release (works under --root too)."""
+    text = _read(Path(root + "/etc/os-release")) or _read(Path(root + "/usr/lib/os-release"))
+    info: dict[str, str] = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            info[key.strip()] = value.strip().strip('"')
+    if not info.get("ID"):
+        return []
+    distro, version = info["ID"].lower(), info.get("VERSION_ID", "")
+    return [Observation("host://localhost", "host", "os", f"{distro}-{version}" if version else distro,
+                        "installed", {"id": distro, "version_id": version,
+                                      "pretty_name": info.get("PRETTY_NAME", "")})]
+
+
 def scan_libraries() -> list[Observation]:
     obs = []
     v = _version_of(["openssl", "version"])
@@ -240,7 +256,7 @@ def scan_libraries() -> list[Observation]:
 
 def scan_local(root: str = "", include_libraries: bool = True) -> list[Observation]:
     """Scan the local host's default config locations.  `root` lets tests point at a fake /."""
-    obs: list[Observation] = []
+    obs: list[Observation] = scan_os(root)
     sshd_paths = _files(DEFAULT_GLOBS["sshd"], root)
     sshd_obs = scan_sshd(sshd_paths)
     obs += sshd_obs

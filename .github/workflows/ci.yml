@@ -49,6 +49,8 @@ jobs:
           pqc-compass local -q -f cbom -o /tmp/cbom.json && test -s /tmp/cbom.json
           pqc-compass local -q -f json --lang en | python -c \
             'import json,sys; d=json.load(sys.stdin); assert d["schema_version"] == 1'
+          pqc-compass plan -q -f json -o /tmp/plan.json
+          pqc-compass plan -q --previous /tmp/plan.json -o /tmp/plan.md && test -s /tmp/plan.md
 
   # The distros PQC Compass is deployed on, each with its own packaged python3,
   # cryptography and PyYAML (the way a sysadmin installs it).
@@ -89,6 +91,7 @@ jobs:
           $S --version
           $S local -q
           $S local -q -f cbom -o /tmp/cbom.json && test -s /tmp/cbom.json
+          $S plan -q --lang en
 
   # Live TLS and SSH servers on a disposable runner: a Go TLS server (hybrid,
   # classic-only, TLS 1.2-only) and OpenSSH (default and classic-only). Ubuntu

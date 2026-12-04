@@ -101,6 +101,11 @@ rules:
     category: note
     level: INFO
     family: unknown
+  - match: '.*'
+    category: os
+    level: INFO
+    family: unknown
+    note: {ja: OSとリリース（対応手順の出し分けに使う）, en: operating system and release (used by `plan`)}
 
   # ---------------------------------------------------------------- protocol versions
   - match: '(TLS1\.0|TLS1\.1|SSLv[23])'

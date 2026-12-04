@@ -36,7 +36,15 @@ add a fake-root test like `test_local_scan_fake_root`. Examples we would like:
 Postfix, Dovecot, OpenVPN, strongSwan/IPsec, WireGuard (note: classical only),
 Java keystores, IIS (Windows).
 
-### 3. A probe: a protocol PQC Compass cannot observe yet
+### 3. An action: better advice in `pqc-compass plan`
+
+Steps live in `src/pqc_compass/rules/actions.yaml` (Japanese and English, as
+quoted strings or `|` blocks, never a bare comma in `{ja: ..., en: ...}`).
+To support a new distro release, add it to `os_releases` **only with the
+OpenSSL/OpenSSH versions you have seen on its own packages**. Add a scenario to
+`tests/test_plan.py`.
+
+### 4. A probe: a protocol PQC Compass cannot observe yet
 
 A probe opens a connection, performs **only the opening of a handshake**, and
 returns observations. See `probes/ssh.py` for the smallest example. Wanted:
