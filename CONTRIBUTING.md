@@ -27,14 +27,45 @@ Add a case to `test_levels` in `tests/test_core.py`. **In the PR, cite the
 source**: an IANA registry entry, an RFC or Internet-Draft, a NIST publication,
 or a paper.
 
-### 2. A config parser: a server PQC Compass cannot read yet
+### 2. A service plugin: a server PQC Compass cannot read yet
 
-Add a function to `src/pqc_compass/probes/configs.py` that returns
-`Observation` objects with `role="configured"`, register its default paths in
-`DEFAULT_GLOBS` (cover Ubuntu/Debian, Alpine and RHEL where they differ), and
-add a fake-root test like `test_local_scan_fake_root`. Examples we would like:
-Postfix, Dovecot, OpenVPN, strongSwan/IPsec, WireGuard (note: classical only),
-Java keystores, IIS (Windows).
+One file, found automatically. Create `src/pqc_compass/plugins/<service>.py`:
+
+```python
+import re
+from pathlib import Path
+
+from .base import ParseResult, Plugin, tls_directives
+
+_DIRECTIVES = [
+    (re.compile(r"^ssl_protocols\s*=\s*(.+)$", re.I), "protocols"),
+    (re.compile(r"^ssl_groups\s*=\s*(.+)$", re.I), "groups"),
+    (re.compile(r"^ssl_cert_file\s*=\s*(\S+)$", re.I), "cert"),
+]
+
+
+def parse(paths: list[Path]) -> ParseResult:
+    return tls_directives(paths, "myservice", _DIRECTIVES)
+
+
+PLUGIN = Plugin(
+    name="myservice",
+    paths=["/etc/myservice/*.conf"],   # Ubuntu/Debian, Alpine, RHEL where they differ
+    parse=parse,
+    default_kex="openssl",            # if it uses the system OpenSSL's default groups
+)
+```
+
+`tls_directives` covers the usual "groups / protocols / minimum version /
+certificate" settings; write your own `parse` for anything else (see
+`plugins/sshd.py`). If the service has a main file with include directives,
+set `entry` and `include` so files that are never loaded count as `unused`
+(see `plugins/nginx.py`). Never open private keys. Add a fake-root test like
+`test_local_scan_fake_root`, and check every option name against the service's
+documentation for the versions in Ubuntu/Debian/Alpine; cite it in the PR.
+Open issues labelled
+[`service-coverage`](https://github.com/ForexRobotics/pqc-compass/labels/service-coverage)
+list the services we would like.
 
 ### 3. An action: better advice in `pqc-compass plan`
 
@@ -67,15 +98,16 @@ as a tool.
 
 Give your agent the repo plus this file, and start from one of these prompts.
 
-**Add a config parser**
+**Add a service plugin**
 
 > You are contributing to PQC Compass (an AGPL-3.0 post-quantum crypto
-> inventory tool). Read `AGENTS.md`, `src/pqc_compass/model.py` and
-> `src/pqc_compass/probes/configs.py`. Add a parser for `<SERVER>` that reports
-> its key-exchange groups, protocol versions and certificate paths as
-> `Observation(role="configured")`, with default paths for Ubuntu/Debian,
-> Alpine and RHEL. Never open private keys. Add a fake-root test. Add no
-> dependencies, and make `ruff check .` and `pytest` pass.
+> inventory tool). Read `AGENTS.md`, `CONTRIBUTING.md`, `src/pqc_compass/plugins/base.py`
+> and `src/pqc_compass/plugins/nginx.py`. Add `src/pqc_compass/plugins/<service>.py`
+> for `<SERVICE>` that reports its key-exchange groups, protocol versions and
+> certificate paths, with default paths for Ubuntu/Debian, Alpine and RHEL.
+> Check each option name against the service's documentation and cite it.
+> Never open private keys. Add a fake-root test. Add no dependencies, and make
+> `ruff check .` and `pytest` pass.
 
 **Add a STARTTLS probe**
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Service plugins (#9).** Each service `local` understands is now one module in
+  `src/pqc_compass/plugins/`, found automatically: `sshd`, `nginx`, `apache`,
+  `haproxy`, `openssl_cnf`. A plugin declares its default paths, its main config
+  and include directive (for `unused` detection), its parser, and whose built-in
+  default key exchange applies. Adding a service is one file; see CONTRIBUTING.md.
+  Output is unchanged.
+
 From the field test of 0.2.0 on a production Ubuntu 24.04 web server:
 
 - **`plan`: steps that must wait come last.** "Pin groups after the OS upgrade"
