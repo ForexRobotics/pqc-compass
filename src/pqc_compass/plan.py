@@ -142,7 +142,8 @@ def _algs(findings: list[Finding]) -> str:
 
 def _scan_targets(findings: list[Finding], lang: str) -> str:
     nets = sorted({f.observation.target for f in findings
-                   if f.observation.target.startswith(("tls://", "ssh://"))})
+                   if "://" in f.observation.target
+                   and not f.observation.target.startswith(("file://", "host://"))})
     if not nets:
         return "<自分のドメイン>" if lang == "ja" else "<your-domain>"
     return " ".join(t.replace("tls://", "").replace(":443", "") if t.startswith("tls://") else t
@@ -208,6 +209,7 @@ class Planner:
         actions += self._weak_ssh()
         actions += self._weak_certs()
         upgrade = self._tls_pq(actions)
+        actions += self._postfix_pq(upgrade)
         actions += self._ssh_pq(upgrade)
         actions += self._restrict_groups(upgrade)
         actions += self._watch()
@@ -329,6 +331,24 @@ class Planner:
         }
         return self._make("os-upgrade-for-pq", variant, fs, values)
 
+    def _postfix_pq(self, upgrade: Action | None) -> list[Action]:
+        """Postfix pins its own classical curve list, so OpenSSL 3.5 alone is not enough."""
+        local = self._select(levels={"L1"}, categories={"key-exchange"},
+                             roles={"default", "configured"}, protocols={"postfix"})
+        if not local or any(f.level in ("L2", "L3") for f in self._select(
+                categories={"key-exchange"}, protocols={"postfix"})):
+            return []
+        smtp = [f for f in self._select(levels={"L1"}, categories={"key-exchange"}, roles={"negotiated"},
+                                        protocols={"tls"})
+                if f.observation.target.startswith(("smtp://", "submission://", "smtps://"))]
+        values = {}
+        if upgrade is not None:
+            values["prefix"] = self.cat.t(self.cat.actions["postfix-pq-curves"]["after_upgrade"]) + "\n"
+        action = self._make("postfix-pq-curves", "generic", local + smtp, values)
+        if upgrade is not None:
+            action.order_after = upgrade.id
+        return [action]
+
     def _ssh_pq(self, upgrade: Action | None) -> list[Action]:
         fs = self._select(levels={"L1"}, categories={"key-exchange"},
                           roles={"negotiated", "default", "configured"}, protocols={"ssh", "sshd"})
@@ -345,8 +365,10 @@ class Planner:
         return [self._make("ssh-pq-kex", "generic", fs, {"kex": _algs(fs)})]
 
     def _restrict_groups(self, upgrade: Action | None) -> list[Action]:
-        fs = self._select(categories={"key-exchange"}, protocols={"tls"},
-                          algorithm=r"ffdhe\d+", roles={"supported", "negotiated"})
+        # HTTPS endpoints only: on mail ports the groups come from Postfix/Dovecot settings.
+        fs = [f for f in self._select(categories={"key-exchange"}, protocols={"tls"},
+                                      algorithm=r"ffdhe\d+", roles={"supported", "negotiated"})
+              if f.observation.target.startswith("tls://")]
         if not fs:
             return []
         nginx = sorted({f.observation.target for f in self.findings

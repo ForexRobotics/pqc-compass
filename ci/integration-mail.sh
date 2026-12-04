@@ -73,6 +73,7 @@ sys.exit(0 if all(ok) else 1)
 PY
 echo "== plan"
 grep '^### ' "$WORK/plan.md"
+grep -q "Add X25519MLKEM768 to Postfix" "$WORK/plan.md" && echo "PASS plan includes the Postfix curve-list step"
 
 echo "== experiment: X25519MLKEM768 in Postfix's tls_eecdh_auto_curves"
 # Evidence for the plan's Postfix advice: does putting the hybrid group in
@@ -82,11 +83,18 @@ postconf -e "tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1 secp384r1"
 postfix reload >/dev/null 2>&1 || true
 sleep 2
 "$PC" scan -q --delay 0 -f json -o "$WORK/exp.json" smtp://127.0.0.1 || true
-"$WORK/venv/bin/python" - "$WORK/exp.json" <<'PY'
+OPENSSL_35=$(openssl version | awk '{split($2,v,"."); print (v[1]>3 || (v[1]==3 && v[2]>=5)) ? 1 : 0}')
+"$WORK/venv/bin/python" - "$WORK/exp.json" "$OPENSSL_35" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 neg = [f["algorithm"] for f in d["findings"] if f["role"] == "negotiated" and f["category"] == "key-exchange"]
 print(f"fact: with X25519MLKEM768 first in tls_eecdh_auto_curves, smtp negotiates {neg} errors={d['errors']}")
+# The plan's "Add X25519MLKEM768 to Postfix" advice rests on this: it must work on
+# OpenSSL 3.5+, and be harmless (x25519 still works) below it.
+want = "X25519MLKEM768" if sys.argv[2] == "1" else "x25519"
+ok = neg == [want] and not d["errors"]
+print(("PASS " if ok else "FAIL ") + f"Postfix advice holds: negotiates {want}")
+sys.exit(0 if ok else 1)
 PY
 grep -h "warning.*\(curve\|group\|eecdh\)" /var/log/mail.log 2>/dev/null | tail -3 | sed 's/^/fact: postfix log: /' || true
 journalctl -u postfix --no-pager -n 50 2>/dev/null | grep -i "warning.*\(curve\|group\|eecdh\)" | tail -3 | sed 's/^/fact: postfix journal: /' || true

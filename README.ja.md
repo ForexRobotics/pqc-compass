@@ -35,7 +35,10 @@ pipx install pqc-compass   # または pip install pqc-compass
 pqc-compass scan example.com mail.example.com:465 ssh://10.0.0.5:22
 pqc-compass scan -T targets.txt -f cbom -o cbom.json
 
-# このホストの設定（sshd / nginx / Apache / HAProxy / OpenSSL）と、OpenSSL・OpenSSHのバージョン
+# メール：25/587/143/110 は STARTTLS、465/993/995 は最初からTLS（ポート番号で自動判定）
+pqc-compass scan smtp://mx.example.com imap://mail.example.com mail.example.com:995
+
+# このホストの設定（sshd / nginx / Apache / HAProxy / Postfix / Dovecot / OpenSSL）と、OpenSSL・OpenSSHのバージョン
 pqc-compass local
 pqc-compass local --root /mnt/image   # マウントしたディスクイメージやコンテナのルートを調べる
 
