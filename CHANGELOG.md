@@ -16,6 +16,10 @@
   plan can be the next run's `--previous`. `plan --from report.json` plans from a
   saved report, re-judged with the current rules.
 - **`local` detects the OS** from `/etc/os-release` (also under `--root`).
+- **Rule notes no longer truncated.** Two notes contained a bare comma inside a
+  YAML flow mapping, which cut them short (`NTRU Prime hybrid (lattice`). They
+  are quoted now, and a test checks that every rule text has exactly `ja` and
+  `en`.
 
 ## 0.1.1
 
