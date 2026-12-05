@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **MQTT (#18).** `scan mqtts://` (8883). New `mosquitto` plugin: one target
   per listener (`file://…/site.conf#listener-8883`); a listener without
