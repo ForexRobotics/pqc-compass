@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Parallel scanning (#8).** `scan` and `plan` take `-j/--workers N` (default 4,
+  max 16): different hosts are probed at the same time, while the targets of one
+  host still run one after another with `--delay` between them, so no host ever
+  sees two probes at once. Results and errors keep the order of the targets.
+  `--workers 1` is the old one-by-one behaviour.
+
 ## 0.4.0
 
 - **Databases (#10, #11, #12).** `scan` speaks PostgreSQL's `SSLRequest`
