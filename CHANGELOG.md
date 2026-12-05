@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - **P-256 CA keys (Chrome, 2027-03-15).** The Chrome Root Program announced on
   2026-12-03 that from 2027-03-15 00:00 UTC Chrome blocks TLS server certificates

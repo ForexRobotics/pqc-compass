@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pqc-compass"
-version = "0.5.0"
+version = "0.5.1"
 description = "Post-quantum cryptography inventory scanner: finds quantum-vulnerable and lattice-only crypto, emits a CycloneDX CBOM."
 readme = "README.md"
 requires-python = ">=3.10"
