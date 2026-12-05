@@ -18,6 +18,18 @@
   "Disable TLS 1.0 and 1.1".
 - Rules can be limited to one protocol (`protocol:`), so WireGuard and
   strongSwan get their own advice for x25519.
+- **Java keystores and PKCS#12 (#15).** `files` (and certificates named in
+  configs) now read JKS, JCEKS and PKCS#12 (`.p12`, `.pfx`, `.jks`, `.keystore`,
+  ...). Only certificates are taken: JKS key entries and PKCS#12 key bags are
+  skipped without being decrypted or decoded. Encrypted PKCS#12 certificates
+  (PBES2/AES, 3DES, and the 40-bit RC2 of OpenSSL before 3.0) are decrypted with
+  the password from `PQC_COMPASS_KEYSTORE_PASSWORD`, never a command-line
+  option; a store that cannot be opened is listed under errors.
+- **Parallel scanning (#8).** `scan` and `plan` take `-j/--workers N` (default 4,
+  max 16): different hosts are probed at the same time, while the targets of one
+  host still run one after another with `--delay` between them, so no host ever
+  sees two probes at once. Results and errors keep the order of the targets.
+  `--workers 1` is the old one-by-one behaviour.
 - **German reports.** `--lang de` (or a `de_*` locale with `--lang auto`) writes
   the scan report and `plan` in German. Every rule note, recommendation and plan
   step in `default.yaml` / `actions.yaml` now has `de` beside `ja` and `en`; a
