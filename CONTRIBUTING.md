@@ -17,6 +17,7 @@ whole algorithm name.
 # src/pqc_compass/rules/default.yaml
 - match: 'mlkem1024nistp384-sha384'
   category: key-exchange          # optional: limit to one asset category
+  protocol: strongswan             # optional: limit to one plugin / protocol
   level: L2                        # L0 | L1 | L2 | L3 | INFO
   family: hybrid-lattice           # classic | lattice | hybrid-lattice | hash | code | hybrid-code | symmetric
   note: {ja: ..., en: ..., de: ...}

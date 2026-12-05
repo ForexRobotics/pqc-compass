@@ -96,7 +96,8 @@ or a configuration manager. It never changes anything.
   ever decrypted. Keep it that way: do not switch to a library call that loads
   the private key.
 - `src/pqc_compass/plugins/`: one module per service (`sshd`, `nginx`, `apache`,
-  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, ...), each defining `PLUGIN = Plugin(...)` and found
+  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, `openvpn`, `strongswan`,
+  `wireguard`, ...), each defining `PLUGIN = Plugin(...)` and found
   automatically. `plugins/base.py` has the `Plugin` fields and shared helpers
   (TLS directive parser, include tracing). Default paths cover Ubuntu/Debian,
   Alpine and RHEL.

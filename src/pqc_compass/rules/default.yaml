@@ -33,6 +33,16 @@ rules:
     level: L3
     family: hybrid-code
     note: {ja: 符号ベースのPQ方式を含む, en: includes a code-based PQ scheme, de: "enthält ein codebasiertes PQ-Verfahren"}
+  # A preshared symmetric key mixed into a classical key exchange: an attacker
+  # with a quantum computer who breaks the (EC)DH part still lacks the key.
+  # WireGuard PresharedKey: wg(8), "for post-quantum resistance".
+  # IKEv2 PPK: RFC 8784 (Mixing Preshared Keys in IKEv2 for Post-quantum Security).
+  - match: '.*\+(psk|ppk)'
+    category: key-exchange
+    level: L3
+    family: symmetric
+    note: {ja: "古典的な鍵交換に事前共有の共通鍵を混ぜている（WireGuardのPresharedKey、IKEv2のPPK）。格子に依存しない", en: "pre-shared symmetric key mixed into the key exchange (WireGuard PresharedKey, IKEv2 PPK); no lattice dependency", de: "vorab geteilter symmetrischer Schlüssel im Schlüsselaustausch (WireGuard-PresharedKey, IKEv2-PPK); keine Abhängigkeit von Gittern"}
+    recommendation: {ja: "鍵は安全な経路で配り、定期的に入れ替える", en: "distribute the key out of band and rotate it", de: "den Schlüssel auf einem getrennten Weg verteilen und regelmäßig wechseln"}
   - match: '(SLH-DSA|SPHINCS|slh-dsa|ssh-slh-dsa).*'
     level: L3
     family: hash
@@ -48,6 +58,13 @@ rules:
     family: hybrid-lattice
     note: {ja: 古典ECDH＋ML-KEMのハイブリッド。PQ側は格子のみ, en: classical ECDH + ML-KEM hybrid; PQ part is lattice-only, de: "Hybrid aus klassischem ECDH und ML-KEM; der PQ-Teil beruht nur auf Gittern"}
     recommendation: {ja: 現状の推奨構成。格子以外の方式を組み合わせる選択肢を検討する, en: current best practice; consider adding a non-lattice component for long-lived secrets, de: "aktueller Stand der Technik; für langlebige Geheimnisse eine Komponente ohne Gitter ergänzen"}
+  # IKEv2 with ML-KEM as an additional key exchange (RFC 9370; strongSwan 6.0,
+  # e.g. x25519-ke1_mlkem768), reported as "<classical>+mlkem768".
+  - match: '(x25519|x448|secp(256|384|521)r1|modp\d+)\+mlkem(512|768|1024)'
+    category: key-exchange
+    level: L2
+    family: hybrid-lattice
+    note: {ja: "IKEv2で古典的な鍵交換のあとにML-KEMを追加。PQ側は格子のみ", en: "IKEv2 classical key exchange plus ML-KEM; PQ part is lattice-only", de: "IKEv2: klassischer Schlüsselaustausch plus ML-KEM; der PQ-Teil beruht nur auf Gittern"}
   - match: 'sntrup761x25519-sha512(@openssh\.com)?'
     level: L2
     family: hybrid-lattice
@@ -163,7 +180,30 @@ rules:
     note: {ja: 弱い共通鍵暗号, en: weak symmetric cipher, de: "schwache symmetrische Chiffre"}
     recommendation: {ja: 無効化する, en: disable it, de: "deaktivieren"}
 
+  # IKEv2 MODP groups: RFC 8247 section 2.4 says MUST NOT for group 1 (768 bit),
+  # SHOULD NOT for 2 (1024), 5 (1536) and 22-24 (MODP with prime-order subgroup).
+  - match: '(modp(768|1024|1536)|modp\d+s\d+)'
+    category: key-exchange
+    level: L0
+    family: classic
+    note: {ja: "弱い鍵交換（RFC 8247で使用しないよう求められているMODPグループ）", en: "weak key exchange (MODP group RFC 8247 says not to use)", de: "schwacher Schlüsselaustausch (MODP-Gruppe, von der RFC 8247 abrät)"}
+    recommendation: {ja: 無効化する, en: disable it, de: "deaktivieren"}
+
   # ---------------------------------------------------------------- classical (L1)
+  - match: 'x25519'
+    category: key-exchange
+    protocol: wireguard
+    level: L1
+    family: classic
+    note: {ja: "WireGuardのハンドシェイクはCurve25519のみ（量子計算機で解読可能）", en: "WireGuard handshake is Curve25519 only (quantum-vulnerable)", de: "der WireGuard-Handshake nutzt nur Curve25519 (durch Quantencomputer angreifbar)"}
+    recommendation: {ja: "ピアにPresharedKeyを設定する", en: "add a PresharedKey to the peer", de: "dem Peer einen PresharedKey hinzufügen"}
+  - match: '(x25519|x448|secp(256|384|521)r1|modp(2048|3072|4096|6144|8192))'
+    category: key-exchange
+    protocol: strongswan
+    level: L1
+    family: classic
+    note: {ja: 古典的な鍵交換のみ（量子計算機で解読可能）, en: classical key exchange only (quantum-vulnerable), de: "nur klassischer Schlüsselaustausch (durch Quantencomputer angreifbar)"}
+    recommendation: {ja: "ML-KEMを追加の鍵交換として加える（strongSwan 6.0以上）", en: "add ML-KEM as an additional key exchange (strongSwan 6.0+)", de: "ML-KEM als zusätzlichen Schlüsselaustausch ergänzen (strongSwan 6.0+)"}
   # 2048-bit finite-field DH (RFC 7919) gives about 112 bits of classical
   # security, acceptable through 2030 under NIST SP 800-57 Part 1 Rev. 5
   # (Table 4): classical-only, not classically weak.
