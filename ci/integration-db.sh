@@ -17,6 +17,7 @@ if [ "${CI:-}" != "true" ] && [ "${PQC_COMPASS_INTEGRATION_LOCAL:-}" != "1" ]; t
     exit 1
 fi
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
+FAILED=0
 WORK="$(mktemp -d)"
 export DEBIAN_FRONTEND=noninteractive
 
@@ -26,10 +27,17 @@ if [ -n "${CI:-}" ]; then
     # (this script starts them itself).
     printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d
     apt-get update -q >/dev/null
-    if ! apt-get install -y -q postgresql default-mysql-server redis-server ssl-cert openssl \
+    if ! apt-get install -y -q postgresql redis-server ssl-cert openssl \
             python3 python3-venv procps iproute2 >"$WORK/apt.log" 2>&1; then
         tail -40 "$WORK/apt.log"
         exit 1
+    fi
+    # MySQL 8.0's package setup fails in containers on Ubuntu 22.04/24.04; its
+    # facts there come from a full VM instead. Carry on without it.
+    if ! apt-get install -y -q default-mysql-server >"$WORK/apt-mysql.log" 2>&1; then
+        echo "fact: default-mysql-server could not be set up in this container; MySQL checks skipped"
+        dpkg --remove --force-remove-reinstreq mysql-server-8.0 default-mysql-server >/dev/null 2>&1 || true
+        touch "$WORK/no-mysql"
     fi
 fi
 
@@ -47,7 +55,8 @@ grep -hE "^\s*(ssl|ssl_[a-z_]+|listen_addresses)\s*=" /etc/postgresql/$PGV/main/
 pg_ctlcluster "$PGV" main start || true
 
 echo "== MySQL / MariaDB"
-if command -v mariadbd >/dev/null; then MYD=mariadbd; else MYD=mysqld; fi
+if [ -e "$WORK/no-mysql" ]; then MYD=true
+elif command -v mariadbd >/dev/null; then MYD=mariadbd; else MYD=mysqld; fi
 echo "fact: $($MYD --version)"
 $MYD --verbose --help 2>/dev/null | grep -E "^(tls-version|ssl|ssl-cert|bind-address|require-secure-transport|ssl-curves|tls-groups) " \
     | sed 's/  */ = /' | sed 's/^/fact: mysql default /' || true
@@ -68,7 +77,7 @@ redis-server --port 0 --tls-port 6380 --tls-cert-file "$WORK/redis.crt" \
     --daemonize yes --save "" >/dev/null 2>&1 || echo "fact: redis TLS instance did not start (built without TLS?)"
 
 for i in $(seq 1 30); do
-    ss -ltn 2>/dev/null | grep -q ":3306 " && ss -ltn | grep -q ":5432 " && break
+    ss -ltn 2>/dev/null | grep -q ":5432 " && { [ -e "$WORK/no-mysql" ] || ss -ltn | grep -q ":3306 "; } && break
     sleep 2
 done
 
@@ -83,9 +92,10 @@ echo "== scan"
 "$PC" local -q -f json -o "$WORK/local.json" || true
 "$PC" plan -q --local postgres://127.0.0.1 mysql://127.0.0.1 --lang en -o "$WORK/plan.md" || true
 
-"$WORK/venv/bin/python" - "$WORK/scan.json" "$WORK/local.json" <<'PY'
+"$WORK/venv/bin/python" - "$WORK/scan.json" "$WORK/local.json" "$([ -e "$WORK/no-mysql" ] && echo skip)" <<'PY'
 import json, sys
 scan, local = (json.load(open(p)) for p in sys.argv[1:3])
+skip_mysql = len(sys.argv) > 3 and sys.argv[3] == "skip"
 neg = {f["target"]: f["algorithm"] for f in scan["findings"]
        if f["role"] == "negotiated" and f["category"] == "key-exchange"}
 sup = {}
@@ -100,14 +110,16 @@ for t in sorted(set(neg) | set(sup)):
     print(f"fact: {t} negotiates {neg.get(t)}; groups {sorted(sup.get(t, []))}; versions {sorted(vers.get(t, []))}")
 for e in scan["errors"]:
     print(f"fact: scan error: {e}")
+scan["errors"] = [e for e in scan["errors"] if not (skip_mysql and e.startswith("mysql://"))]
 ok = []
 def check(cond, msg):
     print(("PASS " if cond else "FAIL ") + msg)
     ok.append(cond)
 check("postgres://127.0.0.1:5432" in neg, "PostgreSQL: TLS handshake observed via SSLRequest")
 my_err = [e for e in scan["errors"] if e.startswith("mysql://")]
-check("mysql://127.0.0.1:3306" in neg or any("does not offer TLS" in e for e in my_err),
-      "MySQL/MariaDB: TLS handshake observed, or the server says it has no TLS")
+if not skip_mysql:
+    check("mysql://127.0.0.1:3306" in neg or any("does not offer TLS" in e for e in my_err),
+          "MySQL/MariaDB: TLS handshake observed, or the server says it has no TLS")
 if my_err:
     print("fact: MySQL/MariaDB ships with TLS off here")
 services = {f["protocol"] for f in local["findings"]}
@@ -116,6 +128,12 @@ sys.exit(0 if all(ok) else 1)
 PY
 echo "== plan"
 grep '^### ' "$WORK/plan.md" || true
+# every server here listens on loopback only, so the plan must not touch them
+if grep -qE '^### .*(PostgreSQL|MySQL|MariaDB|Redis)' "$WORK/plan.md"; then
+    echo "FAIL plan has a database action although every database is loopback-only"; FAILED=1
+else
+    echo "PASS plan leaves loopback-only databases alone"
+fi
 
 echo "== experiment: X25519MLKEM768 in PostgreSQL's group setting"
 if runuser -u postgres -- psql -tAc "SHOW ssl_groups" >/dev/null 2>&1; then
@@ -129,12 +147,24 @@ sleep 2
 echo "fact: postgresql $PGV after $SETTING = '$VALUE': SHOW $SETTING -> $(runuser -u postgres -- psql -tAc "SHOW $SETTING" 2>&1)"
 grep -hiE "ecdh|ssl_groups|curve|group" /var/log/postgresql/postgresql-$PGV-main.log 2>/dev/null | tail -3 | sed 's/^/fact: postgresql log: /' || true
 "$PC" scan -q --delay 0 -f json -o "$WORK/pgexp.json" postgres://127.0.0.1 || true
-"$WORK/venv/bin/python" - "$WORK/pgexp.json" "$SETTING" <<'PY'
+OSSL=$(openssl version | awk '{print $2}')
+"$WORK/venv/bin/python" - "$WORK/pgexp.json" "$SETTING" "$OSSL" <<'PY' || FAILED=1
 import json, sys
 d = json.load(open(sys.argv[1]))
+setting, ossl = sys.argv[2], sys.argv[3]
 neg = [f["algorithm"] for f in d["findings"] if f["role"] == "negotiated" and f["category"] == "key-exchange"]
-print(f"fact: with {sys.argv[2]} set to include X25519MLKEM768, postgres negotiates {neg} errors={d['errors']}")
+print(f"fact: with {setting} set to include X25519MLKEM768 (OpenSSL {ossl}), postgres negotiates {neg} errors={d['errors']}")
+has_mlkem = tuple(int(x) for x in ossl.split(".")[:2] if x.isdigit()) >= (3, 5)
+if setting == "ssl_groups" and has_mlkem:
+    ok = neg == ["X25519MLKEM768"]
+    print(("PASS " if ok else "FAIL ") + "PostgreSQL 18: ssl_groups with X25519MLKEM768 negotiates it (plan: postgresql-pq-groups)")
+    sys.exit(0 if ok else 1)
+if setting == "ssl_ecdh_curve":
+    ok = "X25519MLKEM768" not in neg
+    print(("PASS " if ok else "FAIL ") + "PostgreSQL <=17: no X25519MLKEM768 via ssl_ecdh_curve (plan: postgresql-upgrade-18)")
+    sys.exit(0 if ok else 1)
 PY
 runuser -u postgres -- psql -qc "ALTER SYSTEM RESET $SETTING" >/dev/null 2>&1 || true
 pg_ctlcluster "$PGV" main reload >/dev/null 2>&1 || true
-echo "integration-db: all checks passed"
+[ "$FAILED" = 0 ] && echo "integration-db: all checks passed"
+exit "$FAILED"

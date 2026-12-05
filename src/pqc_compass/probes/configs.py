@@ -145,7 +145,13 @@ def _infer_defaults(by_plugin, libs) -> list[Observation]:
             lib, alg = f"OpenSSL-{versions['OpenSSL']}", openssl_default_group(versions["OpenSSL"])
         else:
             continue
-        live = [o for o in observations if o.role != "unused"]
+        # Nothing to infer for files that are not loaded, services on loopback only,
+        # or services with TLS switched off.
+        skip = {o.target for o in observations
+                if o.role == "local-only" or o.algorithm == "plaintext"}
+        live = [o for o in observations if o.role != "unused" and o.target not in skip]
+        if plugin.one_config and skip:
+            continue
         if plugin.one_config:
             if found and not any(o.category == KEX for o in live):
                 main = next((p for p in found if str(p).endswith(tuple(plugin.entry))), found[0]) \

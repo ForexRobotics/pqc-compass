@@ -18,12 +18,18 @@ import yaml
 
 from .model import LEVEL_ORDER, Finding
 
-TLS_SERVERS = {"nginx", "apache", "haproxy", "postfix", "dovecot"}
+# Local services whose key exchange follows the system OpenSSL's choices (so an
+# OpenSSL 3.5 upgrade is the fix), plus Postfix which the OS upgrade also covers.
+TLS_SERVERS = {"nginx", "apache", "haproxy", "postfix", "dovecot", "mariadb", "redis", "valkey"}
+# Network schemes whose servers choose their own groups (handled by their own actions)
+_OWN_GROUPS = {"postgres", "postgresql", "mysql", "mariadb"}
 ACTIVE = {"negotiated", "in-use", "configured", "default"}
 EFFORT_WEIGHT = {"low": 1.3, "medium": 1.0, "high": 0.8}
 # network scheme -> the local service that answers on it
 _SCHEME_OWNER = {"smtp": "postfix", "submission": "postfix", "smtps": "postfix",
-                 "imap": "dovecot", "imaps": "dovecot", "pop3": "dovecot", "pop3s": "dovecot"}
+                 "imap": "dovecot", "imaps": "dovecot", "pop3": "dovecot", "pop3s": "dovecot",
+                 "postgres": "postgresql", "postgresql": "postgresql", "mysql": "mysql",
+                 "mariadb": "mariadb", "rediss": "redis"}
 _SERVICE_NAMES = {"nginx": "nginx", "apache": "Apache", "openssl": "openssl.cnf",
                   "postfix": "Postfix", "dovecot": "Dovecot"}
 
@@ -210,6 +216,7 @@ class Planner:
         actions += self._weak_certs()
         upgrade = self._tls_pq(actions)
         actions += self._postfix_pq(upgrade)
+        actions += self._databases_pq(upgrade)
         actions += self._ssh_pq(upgrade)
         actions += self._restrict_groups(upgrade)
         actions += self._watch()
@@ -226,10 +233,11 @@ class Planner:
     def _plaintext(self) -> list[Action]:
         fs = self._select(categories={"protocol-version"}, algorithm="plaintext", roles=ACTIVE)
         out = []
+        variants = ("postfix", "dovecot", "postgresql", "mariadb", "redis")
         for product in sorted({f.observation.protocol for f in fs}):
             group = [f for f in fs if f.observation.protocol == product]
-            out.append(self._make("enable-tls", product if product in ("postfix", "dovecot") else "generic",
-                                  group, {}))
+            variant = "redis" if product == "valkey" else product
+            out.append(self._make("enable-tls", variant if variant in variants else "generic", group, {}))
         return out
 
     def _legacy_tls(self) -> list[Action]:
@@ -281,16 +289,19 @@ class Planner:
         return [self._make("reissue-weak-certificate", "generic", fs, {})] if fs else []
 
     def _tls_kex(self) -> list[Finding]:
-        return self._select(levels={"L1"}, categories={"key-exchange"},
-                            roles={"negotiated", "default", "configured"},
-                            protocols={"tls"} | TLS_SERVERS)
+        fs = self._select(levels={"L1"}, categories={"key-exchange"},
+                          roles={"negotiated", "default", "configured"},
+                          protocols={"tls"} | TLS_SERVERS)
+        return [f for f in fs if not (f.observation.protocol == "tls"
+                                      and f.observation.target.split("://", 1)[0] in _OWN_GROUPS)]
 
     def _tls_pq(self, actions: list[Action]) -> Action | None:
         fs = self._tls_kex()
         if not fs:
             return None
         local = [f for f in fs if f.observation.protocol in TLS_SERVERS]
-        remote = [f for f in fs if f.observation.protocol == "tls"]
+        remote = [f for f in fs if f.observation.protocol == "tls"
+                  and f.observation.target.split("://", 1)[0] not in _OWN_GROUPS]
         kex = _algs(fs)
         h = self.host
         if h.openssl and _version(h.openssl) < (3, 5) and (local or remote):
@@ -348,6 +359,60 @@ class Planner:
         if upgrade is not None:
             action.order_after = upgrade.id
         return [action]
+
+    def _db_network(self, schemes: set[str], service: set[str]) -> list[Finding]:
+        """Network findings for a database, unless it is this host's own service
+        listening on loopback only and was scanned on a loopback address."""
+        local = self._select(protocols=service)
+        loopback_only = bool(local) and all(f.observation.role == "local-only" for f in local)
+        out = []
+        for f in self._select(levels={"L1"}, categories={"key-exchange"}, roles={"negotiated"},
+                              protocols={"tls"}):
+            scheme, _, rest = f.observation.target.partition("://")
+            if scheme not in schemes:
+                continue
+            host = rest.rsplit(":", 1)[0].strip("[]")
+            if loopback_only and (host in ("localhost", "::1") or host.startswith("127.")):
+                continue
+            out.append(f)
+        return out
+
+    def _databases_pq(self, upgrade: Action | None) -> list[Action]:
+        """PostgreSQL and MySQL choose their own groups: OpenSSL 3.5 alone does not help."""
+        out: list[Action] = []
+        pg_local = self._select(levels={"L1"}, categories={"key-exchange"},
+                                roles={"default", "configured"}, protocols={"postgresql"})
+        pg_net = self._db_network({"postgres", "postgresql"}, {"postgresql"})
+        if pg_local or pg_net:
+            # Version from the local configuration (any role, loopback-only included);
+            # without one, from what the server offered: up to 17 PostgreSQL offers a
+            # single curve, 18 offers its ssl_groups list (X25519:prime256v1 by default).
+            versions = {f.observation.detail.get("version") for f in self._select(protocols={"postgresql"})}
+            versions.discard(None)
+            if not versions and pg_net:
+                offered = {f.observation.algorithm for f in self._select(
+                    categories={"key-exchange"}, protocols={"tls"}, roles={"supported", "negotiated"})
+                    if f.observation.target in {g.observation.target for g in pg_net}}
+                versions = {18} if len(offered) > 1 else {17}
+            old = any(v < 18 for v in versions)
+            if not old and versions:
+                values = {}
+                if self.host.openssl and _version(self.host.openssl) < (3, 5):
+                    values["prefix"] = self.cat.t(
+                        self.cat.actions["postgresql-pq-groups"]["after_upgrade"]) + "\n"
+                action = self._make("postgresql-pq-groups", "generic", pg_local + pg_net, values)
+                if upgrade is not None:
+                    action.order_after = upgrade.id
+                out.append(action)
+            else:
+                out.append(self._make("postgresql-upgrade-18", "generic", pg_local + pg_net, {}))
+        my_local = self._select(levels={"L1"}, categories={"key-exchange"},
+                                roles={"default", "configured"}, protocols={"mysql"})
+        my_net = self._db_network({"mysql", "mariadb"}, {"mysql", "mariadb"})
+        mariadb_here = bool(self._select(protocols={"mariadb"}))
+        if my_local or (my_net and not mariadb_here):
+            out.append(self._make("mysql-classical-groups", "generic", my_local + my_net, {}))
+        return out
 
     def _ssh_pq(self, upgrade: Action | None) -> list[Action]:
         fs = self._select(levels={"L1"}, categories={"key-exchange"},

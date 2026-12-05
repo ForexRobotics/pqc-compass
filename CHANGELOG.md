@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- **Databases (#10, #11, #12).** `scan` speaks PostgreSQL's `SSLRequest`
+  (`postgres://`, 5432) and the MySQL/MariaDB SSL request (`mysql://`,
+  `mariadb://`, 3306) before the ClientHello, and plain TLS for `rediss://`
+  (6379). New `postgresql`, `mysql` and `redis` plugins (MariaDB and Valkey
+  included) read the server's settings: `mysqld`/`mariadbd --verbose --help` for
+  effective values on the host, the option files under `--root`; per-version
+  built-in defaults for PostgreSQL. TLS switched off is `plaintext` (L0).
+- **New role `local-only`.** A database that listens on loopback only
+  (`listen_addresses`, `bind-address`, `bind`) is reported but weighted down, gets
+  no inferred default key exchange, and `plan` does not ask to change it.
+- **Database facts, verified in the new `integration-db` CI job** (Ubuntu 22.04,
+  24.04, 26.04, Debian 12, 13):
+  PostgreSQL 15–17 pin `ssl_ecdh_curve = prime256v1` (one curve, even on OpenSSL
+  3.5) and reject X25519MLKEM768; PostgreSQL 18 has `ssl_groups` (default
+  `X25519:prime256v1`) and negotiates X25519MLKEM768 once it is listed.
+  MySQL 8.0/8.4 offer only P-256/384/521, even on OpenSSL 3.5. MariaDB 11.8 and
+  Redis follow OpenSSL (X25519MLKEM768 on 3.5).
+- `plan`: "Turn TLS on" variants for PostgreSQL, MariaDB and Redis;
+  "Add X25519MLKEM768 to PostgreSQL" (18) or "Move to PostgreSQL 18" (15–17);
+  "MySQL has no PQ key exchange" for an exposed MySQL server.
+
 ## 0.3.0
 
 - **Mail (#5, #6).** `scan` speaks STARTTLS for `smtp://` (25), `submission://`
