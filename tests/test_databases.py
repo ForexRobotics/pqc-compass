@@ -124,6 +124,13 @@ def test_postgresql_16_defaults_and_include_dir(tmp_path: Path):
     assert kex[0].detail["version"] == 16
 
 
+def test_postgresql_14_uses_the_13_to_17_defaults(tmp_path: Path):
+    main = _write(tmp_path, "/etc/postgresql/14/main/postgresql.conf", "ssl = on\n")
+    obs = postgresql.parse([main]).observations
+    assert _algs(obs, "key-exchange") == ["secp256r1"]
+    assert {o.role for o in obs} == {"local-only"}
+
+
 def test_postgresql_18_groups_and_loopback(tmp_path: Path):
     main = _write(tmp_path, "/etc/postgresql/18/main/postgresql.conf", "ssl = on\n")
     obs = postgresql.parse([main]).observations

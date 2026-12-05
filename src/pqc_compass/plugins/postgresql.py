@@ -27,17 +27,26 @@ from .base import (
     versions_from,
 )
 
-# major version -> built-in defaults (upstream; distros may set ssl = on in the file)
-DEFAULTS: dict[int, dict[str, str]] = {
-    15: {"ssl": "off", "ssl_min_protocol_version": "TLSv1.2", "ssl_ecdh_curve": "prime256v1",
-         "listen_addresses": "localhost"},
-    16: {"ssl": "off", "ssl_min_protocol_version": "TLSv1.2", "ssl_ecdh_curve": "prime256v1",
-         "listen_addresses": "localhost"},
-    17: {"ssl": "off", "ssl_min_protocol_version": "TLSv1.2", "ssl_ecdh_curve": "prime256v1",
-         "listen_addresses": "localhost"},
-    18: {"ssl": "off", "ssl_min_protocol_version": "TLSv1.2", "ssl_groups": "X25519:prime256v1",
-         "listen_addresses": "localhost"},
-}
+# Built-in defaults by major version (upstream; distros may set ssl = on in the
+# file). Seen in CI with `postgres -C` on 14 (Ubuntu 22.04), 15 (Debian 12),
+# 16 (Ubuntu 24.04), 17 (Debian 13) and 18 (Ubuntu 26.04). PostgreSQL 13
+# raised the default ssl_min_protocol_version to TLSv1.2 (13 release notes);
+# 18 added the ssl_groups list in place of the single ssl_ecdh_curve.
+_BASE = {"ssl": "off", "listen_addresses": "localhost"}
+_UP_TO_17 = {**_BASE, "ssl_min_protocol_version": "TLSv1.2", "ssl_ecdh_curve": "prime256v1"}
+_FROM_18 = {**_BASE, "ssl_min_protocol_version": "TLSv1.2", "ssl_groups": "X25519:prime256v1"}
+
+
+def defaults_for(version: int | None) -> dict[str, str]:
+    if version is None:
+        return dict(_BASE)
+    if version >= 18:
+        return dict(_FROM_18)
+    if version >= 13:
+        return dict(_UP_TO_17)
+    return dict(_BASE)          # 12 and older: out of upstream support, defaults not verified
+
+
 _SETTING = re.compile(r"^([a-z_]+)\s*=?\s*(.*?)\s*$")
 _ON = {"on", "true", "yes", "1"}
 
@@ -96,7 +105,7 @@ def parse(paths: list[Path]) -> ParseResult:
         explicit: dict[str, str] = {}
         _read(main, explicit)
         version = major_version(main, explicit)
-        defaults = DEFAULTS.get(version or -1, {})
+        defaults = defaults_for(version)
         values = {**defaults, **explicit}
         cluster = ParseResult()
         add = _adder(cluster, f"file://{main}", explicit, {"version": version} if version else {})
