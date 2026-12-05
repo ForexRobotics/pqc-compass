@@ -110,6 +110,16 @@ actions:
         de: |
           Setzen Sie in `/etc/dovecot/conf.d/10-ssl.conf` `ssl_min_protocol = TLSv1.2`.
           Übernehmen: `sudo doveadm reload`
+      openvpn:
+        ja: |
+          {where} を `tls-version-min 1.2` にします（クライアントの設定も同じにします）。
+          反映：OpenVPN を再起動します（例：`sudo systemctl restart openvpn-server@server`）。
+        en: |
+          In {where}, set `tls-version-min 1.2` (and the same on the clients).
+          Apply: restart OpenVPN (e.g. `sudo systemctl restart openvpn-server@server`).
+        de: |
+          Setzen Sie in {where} `tls-version-min 1.2` (auf den Clients ebenso).
+          Übernehmen: OpenVPN neu starten (z. B. `sudo systemctl restart openvpn-server@server`).
       openssl:
         ja: |
           {where} の `MinProtocol` を `TLSv1.2` にします。この設定を読むすべてのプログラムに効くので、影響範囲を確認してから変更してください。
@@ -387,6 +397,22 @@ actions:
         de: |
           Entfernen Sie in {where} `SSLOpenSSLConfCmd Groups` (oder `Curves`) oder stellen Sie X25519MLKEM768 an den Anfang:
           `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1:secp384r1`
+      openvpn:
+        ja: |
+          {where} の `tls-groups`（または `ecdh-curve`）を消して OpenSSL 3.5 の既定に任せるか、X25519MLKEM768 を先頭に置きます。
+          `tls-groups X25519MLKEM768:X25519:secp256r1`
+          OpenSSL 3.5 未満のクライアントは X25519 でつながり続けます。X25519MLKEM768 だけにすると、そうしたクライアントは接続できなくなります。
+          反映：OpenVPN を再起動します。
+        en: |
+          In {where}, remove `tls-groups` (or `ecdh-curve`) to use the OpenSSL 3.5 default, or put X25519MLKEM768 first:
+          `tls-groups X25519MLKEM768:X25519:secp256r1`
+          Clients below OpenSSL 3.5 keep connecting with X25519; listing X25519MLKEM768 alone would lock them out.
+          Apply: restart OpenVPN.
+        de: |
+          Entfernen Sie in {where} `tls-groups` (oder `ecdh-curve`), um den Standard von OpenSSL 3.5 zu nutzen, oder stellen Sie X25519MLKEM768 an den Anfang:
+          `tls-groups X25519MLKEM768:X25519:secp256r1`
+          Clients unter OpenSSL 3.5 verbinden sich weiter mit X25519; nur X25519MLKEM768 allein würde sie aussperren.
+          Übernehmen: OpenVPN neu starten.
       generic:
         ja: "{where} で鍵交換の方式（groups / curves）の先頭に X25519MLKEM768 を加えるか、指定を消して OpenSSL 3.5 の標準に任せます。"
         en: "In {where}, put X25519MLKEM768 first in the key-exchange groups/curves, or remove the setting to use the OpenSSL 3.5 default."
@@ -511,6 +537,9 @@ actions:
       ja: "MySQL 8.0 と 8.4 は、OpenSSL 3.5 でも鍵交換に P-256 / P-384 / P-521 しか使いません（PQC Compass のCI、Ubuntu 26.04 の MySQL 8.4.13 で確認）。この2つの版には、これを変える設定がありません。"
       en: "MySQL 8.0 and 8.4 use only P-256 / P-384 / P-521 for key exchange, even with OpenSSL 3.5 (seen in PQC Compass's CI with MySQL 8.4.13 on Ubuntu 26.04). These versions have no setting that changes this."
       de: "MySQL 8.0 und 8.4 verwenden für den Schlüsselaustausch nur P-256 / P-384 / P-521, selbst mit OpenSSL 3.5 (beobachtet in der CI von PQC Compass mit MySQL 8.4.13 unter Ubuntu 26.04). Diese Versionen haben keine Einstellung, die das ändert."
+      ja: "MySQL 8.0 と 8.4 は、OpenSSL 3.5 でも鍵交換に P-256 / P-384 / P-521 しか使いません（PQC Compass のCI、Ubuntu 26.04 の MySQL 8.4.13 で確認）。これを変える設定は見つかっていません。"
+      en: "MySQL 8.0 and 8.4 use only P-256 / P-384 / P-521 for key exchange, even with OpenSSL 3.5 (seen in PQC Compass's CI with MySQL 8.4.13 on Ubuntu 26.04). We have not found a setting that changes this."
+      de: "MySQL 8.0 und 8.4 verwenden für den Schlüsselaustausch nur P-256 / P-384 / P-521, selbst mit OpenSSL 3.5 (beobachtet in der CI von PQC Compass mit MySQL 8.4.13 unter Ubuntu 26.04). Eine Einstellung, die das ändert, haben wir nicht gefunden."
     variants:
       generic:
         ja: |
@@ -601,6 +630,78 @@ actions:
       de: "`pqc-compass scan {scan_targets}` zeigt L2-Schlüsselaustausch für SSH"
 
   # ------------------------------------------------------------------ hygiene
+  wireguard-add-psk:
+    effort: medium
+    risk: low
+    title:
+      ja: "WireGuard のピアに PresharedKey を設定する"
+      en: "Add a PresharedKey to WireGuard peers"
+      de: "WireGuard-Peers einen PresharedKey geben"
+    why:
+      ja: "WireGuard のハンドシェイクは Curve25519 だけで、今の通信を記録されると後で解読されるおそれがあります（{where}）。PresharedKey を設定すると共通鍵が鍵交換に混ぜ込まれ、wg(8) はこれを量子計算機への耐性のためと説明しています。"
+      en: "The WireGuard handshake is Curve25519 only, so traffic recorded today could be decrypted later ({where}). A PresharedKey mixes a symmetric key into the key exchange; wg(8) describes it as being for post-quantum resistance."
+      de: "Der WireGuard-Handshake nutzt nur Curve25519, daher könnte heute aufgezeichneter Verkehr später entschlüsselt werden ({where}). Ein PresharedKey mischt einen symmetrischen Schlüssel in den Schlüsselaustausch; wg(8) beschreibt ihn als Maßnahme für Post-Quanten-Resistenz."
+    variants:
+      generic:
+        ja: |
+          1. ピアごとに鍵を作ります：`wg genpsk`
+          2. 両端の設定の該当する `[Peer]` に `PresharedKey = <作った鍵>` を加えます。鍵は秘密鍵と同じように扱い、メールやチャットで送らないでください。
+          3. 反映：`sudo systemctl restart wg-quick@wg0`（またはそれぞれのインターフェース名）
+          鍵を自動で入れ替えたい場合は、PQ鍵交換で PresharedKey を更新する Rosenpass のようなツールがあります。
+        en: |
+          1. Make one key per peer: `wg genpsk`
+          2. Add `PresharedKey = <that key>` to the matching `[Peer]` on both ends. Treat it like a private key: do not send it by mail or chat.
+          3. Apply: `sudo systemctl restart wg-quick@wg0` (or your interface name)
+          To rotate keys automatically, tools such as Rosenpass refresh the PresharedKey with a PQ key exchange.
+        de: |
+          1. Erzeugen Sie je Peer einen Schlüssel: `wg genpsk`
+          2. Tragen Sie `PresharedKey = <dieser Schlüssel>` im passenden `[Peer]` auf beiden Seiten ein. Behandeln Sie ihn wie einen privaten Schlüssel: nicht per E-Mail oder Chat verschicken.
+          3. Übernehmen: `sudo systemctl restart wg-quick@wg0` (bzw. Ihr Schnittstellenname)
+          Für einen automatischen Wechsel erneuern Werkzeuge wie Rosenpass den PresharedKey mit einem PQ-Schlüsselaustausch.
+    verify:
+      ja: "`pqc-compass local` で WireGuard のピアが L3 になる"
+      en: "`pqc-compass local` shows the WireGuard peers at L3"
+      de: "`pqc-compass local` zeigt die WireGuard-Peers auf L3"
+
+  strongswan-pq-ke:
+    effort: medium
+    risk: medium
+    title:
+      ja: "IPsec（strongSwan）の鍵交換に ML-KEM を加える"
+      en: "Add ML-KEM to IPsec key exchange (strongSwan)"
+      de: "ML-KEM zum IPsec-Schlüsselaustausch hinzufügen (strongSwan)"
+    why:
+      ja: "{where} の IKE は古典的な鍵交換（{algs}）だけで、トンネルの通信を記録されると後で解読されるおそれがあります。strongSwan 6.0 以降は ML-KEM を追加の鍵交換として使えます（RFC 9370）。"
+      en: "IKE in {where} uses classical key exchange only ({algs}), so tunnel traffic recorded today could be decrypted later. strongSwan 6.0 and later can add ML-KEM as an additional key exchange (RFC 9370)."
+      de: "IKE in {where} nutzt nur klassischen Schlüsselaustausch ({algs}), daher könnte heute aufgezeichneter Tunnelverkehr später entschlüsselt werden. strongSwan ab 6.0 kann ML-KEM als zusätzlichen Schlüsselaustausch ergänzen (RFC 9370)."
+    variants:
+      generic:
+        ja: |
+          1. 両端を strongSwan 6.0 以上にします（`swanctl --version`）。
+          2. `swanctl.conf` の `proposals` と `esp_proposals` に ML-KEM を加えます。移行中は古典だけの提案を2番目に残します。
+          `proposals = aes256-sha256-x25519-ke1_mlkem768, aes256-sha256-x25519`
+          `esp_proposals = aes256gcm16-x25519-ke1_mlkem768, aes256gcm16-x25519`
+          3. 反映：`sudo swanctl --load-all`。すべての相手が対応したら、古典だけの提案を消します。
+          modp1024 など RFC 8247 で使わないよう求められているグループがあれば、同時に外します。ipsec.conf（stroke）の設定は、6.0 で既定から外れたため swanctl.conf への移行をおすすめします。
+        en: |
+          1. Bring both ends to strongSwan 6.0 or later (`swanctl --version`).
+          2. Add ML-KEM to `proposals` and `esp_proposals` in `swanctl.conf`, keeping a classical-only proposal second while you migrate:
+          `proposals = aes256-sha256-x25519-ke1_mlkem768, aes256-sha256-x25519`
+          `esp_proposals = aes256gcm16-x25519-ke1_mlkem768, aes256gcm16-x25519`
+          3. Apply: `sudo swanctl --load-all`. Once every peer supports it, remove the classical-only proposal.
+          Remove groups RFC 8247 says not to use (modp1024, ...) at the same time. ipsec.conf (stroke) is no longer built by default in 6.0; moving to swanctl.conf is recommended.
+        de: |
+          1. Bringen Sie beide Seiten auf strongSwan 6.0 oder neuer (`swanctl --version`).
+          2. Ergänzen Sie ML-KEM in `proposals` und `esp_proposals` in `swanctl.conf` und lassen Sie während der Umstellung einen rein klassischen Vorschlag an zweiter Stelle stehen:
+          `proposals = aes256-sha256-x25519-ke1_mlkem768, aes256-sha256-x25519`
+          `esp_proposals = aes256gcm16-x25519-ke1_mlkem768, aes256gcm16-x25519`
+          3. Übernehmen: `sudo swanctl --load-all`. Sobald alle Gegenstellen es unterstützen, entfernen Sie den rein klassischen Vorschlag.
+          Entfernen Sie dabei auch Gruppen, von denen RFC 8247 abrät (modp1024, ...). ipsec.conf (stroke) ist in 6.0 nicht mehr standardmäßig enthalten; ein Umstieg auf swanctl.conf wird empfohlen.
+    verify:
+      ja: "`pqc-compass local` で strongSwan の鍵交換が L2 以上になる。`swanctl --list-sas` に ML-KEM が出る"
+      en: "`pqc-compass local` shows strongSwan key exchange at L2 or better; `swanctl --list-sas` lists ML-KEM"
+      de: "`pqc-compass local` zeigt den strongSwan-Schlüsselaustausch auf L2 oder besser; `swanctl --list-sas` führt ML-KEM auf"
+
   restrict-tls-groups:
     effort: low
     risk: low

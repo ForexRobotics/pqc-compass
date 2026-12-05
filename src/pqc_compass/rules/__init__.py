@@ -28,6 +28,7 @@ class Rule:
     category: str | None = None
     note: dict = field(default_factory=dict)
     recommendation: dict = field(default_factory=dict)
+    protocol: str | None = None
 
 
 class RuleSet:
@@ -40,7 +41,8 @@ class RuleSet:
         self.category_weight = sc.get("category_weight", {})
         self.rules = [
             Rule(re.compile(r["match"], re.IGNORECASE), r["level"], r.get("family", "unknown"),
-                 r.get("category"), r.get("note") or {}, r.get("recommendation") or {})
+                 r.get("category"), r.get("note") or {}, r.get("recommendation") or {},
+                 r.get("protocol"))
             for r in data.get("rules", [])
         ]
 
@@ -55,6 +57,8 @@ class RuleSet:
     def match(self, obs: Observation) -> Rule | None:
         for r in self.rules:
             if r.category and r.category != obs.category:
+                continue
+            if r.protocol and r.protocol != obs.protocol:
                 continue
             if r.pattern.fullmatch(obs.algorithm):
                 return r

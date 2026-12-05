@@ -20,7 +20,7 @@ from .model import LEVEL_ORDER, Finding
 
 # Local services whose key exchange follows the system OpenSSL's choices (so an
 # OpenSSL 3.5 upgrade is the fix), plus Postfix which the OS upgrade also covers.
-TLS_SERVERS = {"nginx", "apache", "haproxy", "postfix", "dovecot", "mariadb", "redis", "valkey"}
+TLS_SERVERS = {"nginx", "apache", "haproxy", "postfix", "dovecot", "mariadb", "redis", "valkey", "openvpn"}
 # Network schemes whose servers choose their own groups (handled by their own actions)
 _OWN_GROUPS = {"postgres", "postgresql", "mysql", "mariadb"}
 ACTIVE = {"negotiated", "in-use", "configured", "default"}
@@ -233,6 +233,7 @@ class Planner:
         actions += self._postfix_pq(upgrade)
         actions += self._databases_pq(upgrade)
         actions += self._ssh_pq(upgrade)
+        actions += self._vpn_pq()
         actions += self._restrict_groups(upgrade)
         actions += self._watch()
         fixes = sorted((a for a in actions if a.kind == "fix"), key=lambda a: -a.score)
@@ -261,7 +262,7 @@ class Planner:
               if f.observation.algorithm != "plaintext"]
         out = []
         by_variant: dict[str, list[Finding]] = {}
-        variants = ("nginx", "apache", "openssl", "postfix", "dovecot")
+        variants = ("nginx", "apache", "openssl", "postfix", "dovecot", "openvpn")
         for f in fs:
             p = f.observation.protocol
             by_variant.setdefault(p if p in variants else "generic", []).append(f)
@@ -327,8 +328,8 @@ class Planner:
             configured = [f for f in local if f.observation.role == "configured"]
             if configured:
                 product = configured[0].observation.protocol
-                actions.append(self._make("enable-pq-groups", product if product in ("nginx", "apache")
-                                          else "generic", configured,
+                variant = product if product in ("nginx", "apache", "openvpn") else "generic"
+                actions.append(self._make("enable-pq-groups", variant, configured,
                                           {"openssl_from": h.openssl, "kex": kex}))
         if remote and not h.openssl:
             actions.append(self._make("remote-tls-pq", "generic", remote, {"kex": _algs(remote)}))
@@ -441,6 +442,18 @@ class Planner:
                   else "sntrup761x25519-sha512@openssh.com")
             return [self._make("ssh-pq-kex", "local", fs, {"kex": _algs(fs), "ssh_pq_kex": pq})]
         return [self._make("ssh-pq-kex", "generic", fs, {"kex": _algs(fs)})]
+
+    def _vpn_pq(self) -> list[Action]:
+        out = []
+        wg = self._select(levels={"L1"}, categories={"key-exchange"}, roles={"configured"},
+                          protocols={"wireguard"})
+        if wg:
+            out.append(self._make("wireguard-add-psk", "generic", wg, {}))
+        ike = self._select(levels={"L0", "L1"}, categories={"key-exchange"}, roles={"configured"},
+                           protocols={"strongswan"})
+        if ike:
+            out.append(self._make("strongswan-pq-ke", "generic", ike, {}))
+        return out
 
     def _restrict_groups(self, upgrade: Action | None) -> list[Action]:
         # HTTPS endpoints only: on mail ports the groups come from Postfix/Dovecot settings.

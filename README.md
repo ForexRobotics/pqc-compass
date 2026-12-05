@@ -69,13 +69,14 @@ pqc-compass scan smtp://mx.example.com imap://mail.example.com mail.example.com:
 pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://cache.example.com:6379
 
 # this host: sshd / nginx / Apache / HAProxy / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
-# Redis / Valkey / OpenSSL config and library versions
+# Redis / Valkey / OpenVPN / strongSwan / WireGuard / OpenSSL config and library versions
 # (Ubuntu, Debian, Alpine and RHEL-family default paths)
 pqc-compass local
 pqc-compass local --root /mnt/image      # a mounted disk image or container rootfs
 
-# certificate files
+# certificate files: PEM/DER, and Java keystores (JKS, JCEKS) and PKCS#12 (.p12/.pfx)
 pqc-compass files /etc/letsencrypt/live
+PQC_COMPASS_KEYSTORE_PASSWORD=changeit pqc-compass files /opt/tomcat/conf/keystore.p12
 
 # CI gate: exit 2 if anything at L1 or below is in use
 pqc-compass scan example.com --fail-on L1
@@ -103,7 +104,8 @@ distros' own packages in CI (see `rules/actions.yaml`).
 
 Options: `-f md|json|cbom`, `--lang auto|en|ja|de` (English, Japanese, German; default: from the locale), `--exposure internet`,
 `--data-lifetime long`, `--replaceability hard` (weight the priority score),
-`--delay` (seconds between probes, default 0.2).
+`--delay` (seconds between probes, default 0.2), `-j/--workers N` (hosts probed at
+the same time, default 4, max 16; each host still gets one probe at a time).
 
 The JSON output is a stable, versioned interface for consoles and SIEMs:
 see [docs/json-schema.md](docs/json-schema.md).
