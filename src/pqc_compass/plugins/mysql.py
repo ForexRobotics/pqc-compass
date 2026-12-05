@@ -20,10 +20,30 @@ import shutil
 from pathlib import Path
 
 from ..model import KEX, PROTOCOL, Observation
-from .base import ParseResult, Plugin, is_file, loopback_only, mark_local_only, read, run_tool, split_list
+from .base import (
+    ParseResult,
+    Plugin,
+    canon_group,
+    is_file,
+    loopback_only,
+    mark_local_only,
+    read,
+    run_tool,
+    split_list,
+)
 
 MYSQL_GROUPS = ["secp256r1", "secp384r1", "secp521r1"]   # observed, see module docstring
-_KEYS = {"ssl", "tls_version", "ssl_cert", "bind_address", "datadir", "require_secure_transport"}
+_KEYS = {"ssl", "tls_version", "ssl_cert", "bind_address", "datadir", "require_secure_transport", "tls_kex"}
+# MySQL 26.7 added PQ key exchange: with OpenSSL 3.5+ it prefers PQ groups by
+# default and takes a list in tls_kex (MySQL 26.7 Reference Manual, "Post-Quantum
+# Cryptography"). Before that, MySQL picks P-256/P-384/P-521 itself.
+PQ_FROM = (26, 7)
+_VER = re.compile(r"\bVer\s+(\d+)\.(\d+)")
+
+
+def server_version(server: str) -> tuple[int, int] | None:
+    m = _VER.search(run_tool([server, "--version"]) or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
 _SECTIONS = {"mysqld", "mariadb", "mariadbd", "server"}
 _NAMES = {"tlsv1": "TLS1.0", "tlsv1.0": "TLS1.0", "tlsv1.1": "TLS1.1", "tlsv1.2": "TLS1.2",
           "tlsv1.3": "TLS1.3"}
@@ -103,7 +123,13 @@ def parse(paths: list[Path]) -> ParseResult:
             name = _NAMES.get(tok.lower())
             if name:
                 add(PROTOCOL, name, "tls_version")
-        if flavour == "mysql":
+        version = server_version(server) if (server and here and flavour == "mysql") else None
+        if flavour == "mysql" and values.get("tls_kex"):
+            for group in split_list(values["tls_kex"], ":,"):
+                add(KEX, canon_group(group), "tls_kex")
+        elif flavour == "mysql" and version is not None and version >= PQ_FROM:
+            pass                 # follows OpenSSL's defaults: added by `local` as for other services
+        elif flavour == "mysql":
             for group in MYSQL_GROUPS:
                 found.observations.append(Observation(
                     target, flavour, KEX, group, "default",

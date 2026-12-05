@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **MySQL 26.7.** MySQL 26.7 added PQ key exchange (`tls_kex`, `force_pqc`;
+  with OpenSSL 3.5+ PQ groups are preferred by default, per the MySQL 26.7
+  Reference Manual). The `mysql` plugin now reads `tls_kex` when it is set, and
+  for MySQL 26.7+ without it uses OpenSSL's defaults instead of the fixed
+  P-256/P-384/P-521 that 8.0/8.4 use. The "Decide how to protect MySQL traffic"
+  action lists moving to 26.7+ as a fourth option (not yet checked in CI).
 - **German reports.** `--lang de` (or a `de_*` locale with `--lang auto`) writes
   the scan report and `plan` in German. Every rule note, recommendation and plan
   step in `default.yaml` / `actions.yaml` now has `de` beside `ja` and `en`; a
