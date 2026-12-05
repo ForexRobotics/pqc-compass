@@ -89,7 +89,13 @@ openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost -days 1 \
 chown mosquitto /etc/mosquitto/certs/pqc-test.* 2>/dev/null || chmod 644 /etc/mosquitto/certs/pqc-test.*
 printf 'listener 8883\ncertfile /etc/mosquitto/certs/pqc-test.crt\nkeyfile /etc/mosquitto/certs/pqc-test.key\n' \
     > /etc/mosquitto/conf.d/pqc-test.conf
+# the stock config of 2.0.11 writes a pid file and a log under directories a
+# container has not created
+mkdir -p /run/mosquitto /var/log/mosquitto
+chown mosquitto /run/mosquitto /var/log/mosquitto 2>/dev/null || true
 mosquitto -c /etc/mosquitto/mosquitto.conf -d || echo "fact: mosquitto did not start"
+sleep 1
+ss -ltn | grep -q ":8883 " || { echo "fact: mosquitto is not listening on 8883"; tail -5 /var/log/mosquitto/mosquitto.log 2>/dev/null; }
 
 for i in $(seq 1 30); do
     ss -ltn 2>/dev/null | grep -q ":5432 " && { [ -e "$WORK/no-mysql" ] || ss -ltn | grep -q ":3306 "; } && break
