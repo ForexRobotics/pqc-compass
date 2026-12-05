@@ -96,8 +96,8 @@ or a configuration manager. It never changes anything.
   ever decrypted. Keep it that way: do not switch to a library call that loads
   the private key.
 - `src/pqc_compass/plugins/`: one module per service (`sshd`, `nginx`, `apache`,
-  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, `openvpn`, `strongswan`,
-  `wireguard`, ...), each defining `PLUGIN = Plugin(...)` and found
+  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, `mosquitto`, `openvpn`,
+  `strongswan`, `wireguard`, ...), each defining `PLUGIN = Plugin(...)` and found
   automatically. `plugins/base.py` has the `Plugin` fields and shared helpers
   (TLS directive parser, include tracing). Default paths cover Ubuntu/Debian,
   Alpine and RHEL.
@@ -117,7 +117,8 @@ or a configuration manager. It never changes anything.
 - `tests/servers/tls/main.go`: a Go TLS test server (hybrid / classic /
   TLS 1.2-only) used by `ci/integration.sh`. `ci/integration-mail.sh` runs stock
   Postfix and Dovecot and re-checks the facts the mail advice rests on;
-  `ci/integration-db.sh` does the same for PostgreSQL, MySQL/MariaDB and Redis.
+  `ci/integration-db.sh` does the same for PostgreSQL, MySQL/MariaDB, Redis and
+  Mosquitto.
 
 ## Your workflow
 

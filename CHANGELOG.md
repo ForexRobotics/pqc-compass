@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **MQTT (#18).** `scan mqtts://` (8883). New `mosquitto` plugin: one target
+  per listener (`file://…/site.conf#listener-8883`); a listener without
+  `certfile`/`psk_hint` is `plaintext`; `tls_version` is read as a minimum; a
+  loopback listener (or no listener at all, Mosquitto 2.x) is `local-only`.
+  Checked in `integration-db` on all five distros: Mosquitto offers TLS 1.2 and
+  1.3 by default and negotiates OpenSSL's default group, and `local` infers that
+  same group. `plan` has Mosquitto variants of "Turn TLS on" and "Disable TLS
+  1.0 and 1.1".
 - **MySQL 26.7.** MySQL 26.7 added PQ key exchange (`tls_kex`, `force_pqc`;
   with OpenSSL 3.5+ PQ groups are preferred by default, per the MySQL 26.7
   Reference Manual). The `mysql` plugin now reads `tls_kex` when it is set, and

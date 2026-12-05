@@ -20,7 +20,8 @@ from .model import LEVEL_ORDER, Finding
 
 # Local services whose key exchange follows the system OpenSSL's choices (so an
 # OpenSSL 3.5 upgrade is the fix), plus Postfix which the OS upgrade also covers.
-TLS_SERVERS = {"nginx", "apache", "haproxy", "postfix", "dovecot", "mariadb", "redis", "valkey", "openvpn"}
+TLS_SERVERS = {"nginx", "apache", "haproxy", "postfix", "dovecot", "mariadb", "redis", "valkey", "openvpn",
+               "mosquitto"}
 # Network schemes whose servers choose their own groups (handled by their own actions)
 _OWN_GROUPS = {"postgres", "postgresql", "mysql", "mariadb"}
 ACTIVE = {"negotiated", "in-use", "configured", "default"}
@@ -29,9 +30,9 @@ EFFORT_WEIGHT = {"low": 1.3, "medium": 1.0, "high": 0.8}
 _SCHEME_OWNER = {"smtp": "postfix", "submission": "postfix", "smtps": "postfix",
                  "imap": "dovecot", "imaps": "dovecot", "pop3": "dovecot", "pop3s": "dovecot",
                  "postgres": "postgresql", "postgresql": "postgresql", "mysql": "mysql",
-                 "mariadb": "mariadb", "rediss": "redis"}
+                 "mariadb": "mariadb", "rediss": "redis", "mqtts": "mosquitto"}
 _SERVICE_NAMES = {"nginx": "nginx", "apache": "Apache", "openssl": "openssl.cnf",
-                  "postfix": "Postfix", "dovecot": "Dovecot"}
+                  "postfix": "Postfix", "dovecot": "Dovecot", "mosquitto": "Mosquitto"}
 
 
 class _Keep(dict):
@@ -249,7 +250,7 @@ class Planner:
     def _plaintext(self) -> list[Action]:
         fs = self._select(categories={"protocol-version"}, algorithm="plaintext", roles=ACTIVE)
         out = []
-        variants = ("postfix", "dovecot", "postgresql", "mariadb", "redis")
+        variants = ("postfix", "dovecot", "postgresql", "mariadb", "redis", "mosquitto")
         for product in sorted({f.observation.protocol for f in fs}):
             group = [f for f in fs if f.observation.protocol == product]
             variant = "redis" if product == "valkey" else product
@@ -262,7 +263,7 @@ class Planner:
               if f.observation.algorithm != "plaintext"]
         out = []
         by_variant: dict[str, list[Finding]] = {}
-        variants = ("nginx", "apache", "openssl", "postfix", "dovecot", "openvpn")
+        variants = ("nginx", "apache", "openssl", "postfix", "dovecot", "openvpn", "mosquitto")
         for f in fs:
             p = f.observation.protocol
             by_variant.setdefault(p if p in variants else "generic", []).append(f)

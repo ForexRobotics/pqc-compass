@@ -68,8 +68,11 @@ pqc-compass scan smtp://mx.example.com imap://mail.example.com mail.example.com:
 # databases: PostgreSQL SSLRequest (5432), MySQL/MariaDB SSL request (3306), Redis/Valkey TLS
 pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://cache.example.com:6379
 
+# MQTT over TLS (8883)
+pqc-compass scan mqtts://broker.example.com
+
 # this host: sshd / nginx / Apache / HAProxy / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
-# Redis / Valkey / OpenVPN / strongSwan / WireGuard / OpenSSL config and library versions
+# Redis / Valkey / Mosquitto / OpenVPN / strongSwan / WireGuard / OpenSSL config and library versions
 # (Ubuntu, Debian, Alpine and RHEL-family default paths)
 pqc-compass local
 pqc-compass local --root /mnt/image      # a mounted disk image or container rootfs
