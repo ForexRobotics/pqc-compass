@@ -9,6 +9,16 @@
   (PBES2/AES, 3DES, and the 40-bit RC2 of OpenSSL before 3.0) are decrypted with
   the password from `PQC_COMPASS_KEYSTORE_PASSWORD`, never a command-line
   option; a store that cannot be opened is listed under errors.
+- **Parallel scanning (#8).** `scan` and `plan` take `-j/--workers N` (default 4,
+  max 16): different hosts are probed at the same time, while the targets of one
+  host still run one after another with `--delay` between them, so no host ever
+  sees two probes at once. Results and errors keep the order of the targets.
+  `--workers 1` is the old one-by-one behaviour.
+- **German reports.** `--lang de` (or a `de_*` locale with `--lang auto`) writes
+  the scan report and `plan` in German. Every rule note, recommendation and plan
+  step in `default.yaml` / `actions.yaml` now has `de` beside `ja` and `en`; a
+  test checks that each text exists in all three languages with the same
+  `{placeholders}`. Other locales still fall back to English.
 
 ## 0.4.0
 

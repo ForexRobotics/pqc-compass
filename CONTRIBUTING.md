@@ -19,8 +19,8 @@ whole algorithm name.
   category: key-exchange          # optional: limit to one asset category
   level: L2                        # L0 | L1 | L2 | L3 | INFO
   family: hybrid-lattice           # classic | lattice | hybrid-lattice | hash | code | hybrid-code | symmetric
-  note: {ja: ..., en: ...}
-  recommendation: {ja: ..., en: ...}
+  note: {ja: ..., en: ..., de: ...}
+  recommendation: {ja: ..., en: ..., de: ...}
 ```
 
 Add a case to `test_levels` in `tests/test_core.py`. **In the PR, cite the
@@ -69,8 +69,11 @@ list the services we would like.
 
 ### 3. An action: better advice in `pqc-compass plan`
 
-Steps live in `src/pqc_compass/rules/actions.yaml` (Japanese and English, as
-quoted strings or `|` blocks, never a bare comma in `{ja: ..., en: ...}`).
+Steps live in `src/pqc_compass/rules/actions.yaml` (Japanese, English and
+German, as quoted strings or `|` blocks, never a bare comma in
+`{ja: ..., en: ..., de: ...}`). Every text needs all three languages with the
+same `{placeholders}`; a test checks this. If you cannot write one of the
+languages, say so in the PR and a maintainer will fill it in.
 To support a new distro release, add it to `os_releases` **only with the
 OpenSSL/OpenSSH versions you have seen on its own packages**. Add a scenario to
 `tests/test_plan.py`.

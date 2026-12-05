@@ -56,7 +56,8 @@ or a configuration manager. It never changes anything.
    complete authentication, send exploit payloads, brute-force, fuzz, or
    simulate downgrade or denial-of-service attacks.
 2. **Only the targets the user names.** No CIDR expansion, port sweeps or
-   host discovery. Keep the default delay between probes.
+   host discovery. Keep the default delay between probes. `--workers` runs
+   different hosts in parallel; one host never sees two probes at once.
 3. **Never read or emit private key material.** Local scanning reads
    configuration and public certificates only. Reports may contain algorithm
    names, key sizes, subjects and fingerprints, but never keys or secrets.
@@ -110,7 +111,7 @@ or a configuration manager. It never changes anything.
   to say (steps, effort, risk) and the distro releases verified in CI. Only
   name an upgrade target whose OpenSSL/OpenSSH you have seen on that distro's
   own packages.
-- `src/pqc_compass/output/`: JSON, CycloneDX 1.6 CBOM, Markdown (en/ja), plan.
+- `src/pqc_compass/output/`: JSON, CycloneDX 1.6 CBOM, Markdown (en/ja/de), plan.
 - `src/pqc_compass/cli.py`: `scan`, `local`, `files`.
 - `tests/servers/tls/main.go`: a Go TLS test server (hybrid / classic /
   TLS 1.2-only) used by `ci/integration.sh`. `ci/integration-mail.sh` runs stock

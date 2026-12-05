@@ -146,6 +146,18 @@ _T = {
                   "L2: PQ, lattice-only / L3: includes non-lattice PQ",
         "none": "none",
     },
+    "de": {
+        "title": "PQC Compass Kryptografie-Inventarbericht",
+        "generated": "Erstellt", "summary": "Zusammenfassung", "level": "Stufe", "count": "Anzahl",
+        "posture": "Stand je Ziel (aus Sicht eines aktuellen Clients)",
+        "target": "Ziel", "kex": "Schlüsselaustausch", "auth": "Authentifizierung", "overall": "Gesamt",
+        "weak": "Schwache Optionen", "top": "Zuerst beheben", "alg": "Algorithmus", "cat": "Kategorie",
+        "role": "Rolle", "score": "Priorität", "note": "Hinweis", "rec": "Empfehlung",
+        "all": "Alle Funde", "errors": "Fehler",
+        "legend": "L0: schon klassisch schwach / L1: nur klassisch (durch Quantencomputer angreifbar) / "
+                  "L2: PQ, nur Gitter / L3: enthält PQ ohne Gitter",
+        "none": "keine",
+    },
 }
 
 
@@ -212,6 +224,17 @@ _P = {
         "target": "Target", "kex": "Key exchange", "auth": "Authentication", "overall": "Overall",
         "lead": "{n} actions ({fix} to do, {watch} to keep an eye on), most valuable first.",
         "errors": "Errors",
+    },
+    "de": {
+        "title": "PQC Compass Maßnahmenplan", "generated": "Erstellt", "host": "Host",
+        "stand": "Aktueller Stand", "progress": "Fortschritt", "since": "seit",
+        "before": "Vorher", "after": "Jetzt", "resolved": "Behoben", "new": "Neu",
+        "todo": "Zu erledigen", "watch": "Im Blick behalten", "effort": "Aufwand", "risk": "Risiko",
+        "fixes": "Betrifft", "where": "Wo", "steps": "Schritte", "check": "Prüfen",
+        "after_n": "Erst nach #{n} erledigen.", "none": "Es ist nichts zu tun.",
+        "target": "Ziel", "kex": "Schlüsselaustausch", "auth": "Authentifizierung", "overall": "Gesamt",
+        "lead": "{n} Maßnahmen ({fix} zu erledigen, {watch} im Blick zu behalten), die wirksamsten zuerst.",
+        "errors": "Fehler",
     },
 }
 

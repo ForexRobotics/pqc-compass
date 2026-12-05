@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import __version__
@@ -73,38 +74,75 @@ def parse_target(spec: str) -> tuple[str, str, int]:
     return scheme, host, port
 
 
+def _probe_one(scheme: str, host: str, port: int, args) -> tuple[list[Observation], list[str]]:
+    if not args.quiet:
+        print(f"[*] {scheme}://{host}:{port}", file=sys.stderr)
+    if scheme in SCHEMES:
+        rep = tls.probe_tls(host, port, timeout=args.timeout, delay=args.delay,
+                            scheme=scheme, starttls=SCHEMES[scheme][1])
+        return tls.observations(rep), [f"{rep.target}: {e}" for e in rep.errors]
+    rep = ssh.probe_ssh(host, port, timeout=args.timeout)
+    return ssh.observations(rep), [f"{rep.target}: {e}" for e in rep.errors]
+
+
 def _collect_network(targets: list[str], args) -> tuple[list[Observation], list[str]]:
-    obs: list[Observation] = []
-    errors: list[str] = []
+    """Probe every target. Different hosts run in parallel (--workers); the
+    targets of one host run one after another with --delay between them, so no
+    host sees more than one probe at a time. Output keeps the input order."""
+    results: list[tuple[list[Observation], list[str]]] = [([], []) for _ in targets]
+    by_host: dict[str, list[tuple[int, str, str, int]]] = {}
     for i, spec in enumerate(targets):
-        if i:
-            time.sleep(args.delay)
         try:
             scheme, host, port = parse_target(spec)
         except ValueError as e:
-            errors.append(f"{spec}: {e}")
+            results[i] = ([], [f"{spec}: {e}"])
             continue
-        if not args.quiet:
-            print(f"[*] {scheme}://{host}:{port}", file=sys.stderr)
-        if scheme in SCHEMES:
-            rep = tls.probe_tls(host, port, timeout=args.timeout, delay=args.delay,
-                                scheme=scheme, starttls=SCHEMES[scheme][1])
-            obs += tls.observations(rep)
-            errors += [f"{rep.target}: {e}" for e in rep.errors]
-        else:
-            rep = ssh.probe_ssh(host, port, timeout=args.timeout)
-            obs += ssh.observations(rep)
-            errors += [f"{rep.target}: {e}" for e in rep.errors]
+        by_host.setdefault(host.lower().rstrip("."), []).append((i, scheme, host, port))
+
+    def run_host(jobs: list[tuple[int, str, str, int]]) -> None:
+        for n, (i, scheme, host, port) in enumerate(jobs):
+            if n:
+                time.sleep(args.delay)
+            results[i] = _probe_one(scheme, host, port, args)
+
+    workers = max(1, getattr(args, "workers", 1))
+    if workers == 1 or len(by_host) <= 1:
+        for n, jobs in enumerate(by_host.values()):
+            if n:
+                time.sleep(args.delay)
+            run_host(jobs)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for fut in [pool.submit(run_host, jobs) for jobs in by_host.values()]:
+                fut.result()
+    obs: list[Observation] = []
+    errors: list[str] = []
+    for o, e in results:
+        obs += o
+        errors += e
     return obs, errors
 
 
+MAX_WORKERS = 16
+
+
+def _workers(value: str) -> int:
+    n = int(value)
+    if not 1 <= n <= MAX_WORKERS:
+        raise argparse.ArgumentTypeError(f"must be between 1 and {MAX_WORKERS}")
+    return n
+
+LANGS = ("en", "ja", "de")
+
+
 def detect_lang(environ=None) -> str:
-    """Japanese when the locale says so, English otherwise (POSIX precedence)."""
+    """Japanese or German when the locale says so, English otherwise (POSIX precedence)."""
     env = os.environ if environ is None else environ
     for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
         value = env.get(var)
         if value:
-            return "ja" if value.lower().startswith("ja") else "en"
+            code = value.lower()[:2]
+            return code if code in LANGS else "en"
     return "en"
 
 
@@ -158,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("-f", "--format", choices=["md", "json", "cbom"], default="md")
     common.add_argument("-o", "--output", help="write to file instead of stdout")
-    common.add_argument("--lang", choices=["auto", "ja", "en"], default="auto",
+    common.add_argument("--lang", choices=["auto", *LANGS], default="auto",
                         help="report language (default: from LC_ALL / LC_MESSAGES / LANG, else English)")
     common.add_argument("--rules", help="custom rules YAML (default: bundled rules)")
     common.add_argument("--fail-on", choices=["L0", "L1", "L2"],
@@ -173,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("-T", "--targets-file", help="file with one target per line")
     s.add_argument("--timeout", type=float, default=5.0)
     s.add_argument("--delay", type=float, default=0.2, help="seconds between probes (rate limit)")
+    s.add_argument("-j", "--workers", type=_workers, default=4,
+                   help="hosts to probe at the same time (one probe at a time per host)")
 
     lo = sub.add_parser("local", parents=[common], help="scan this host's crypto configuration")
     lo.add_argument("--root", default="", help="treat this directory as / (for images or mounts)")
@@ -195,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--actions", help="custom action catalogue YAML (default: bundled)")
     pl.add_argument("--timeout", type=float, default=5.0)
     pl.add_argument("--delay", type=float, default=0.2)
+    pl.add_argument("-j", "--workers", type=_workers, default=4,
+                    help="hosts to probe at the same time (one probe at a time per host)")
 
     args = ap.parse_args(argv)
     if args.lang == "auto":
