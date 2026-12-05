@@ -14,7 +14,7 @@
   no inferred default key exchange, and `plan` does not ask to change it.
 - **Database facts, verified in the new `integration-db` CI job** (Ubuntu 22.04,
   24.04, 26.04, Debian 12, 13):
-  PostgreSQL 15–17 pin `ssl_ecdh_curve = prime256v1` (one curve, even on OpenSSL
+  PostgreSQL 14–17 pin `ssl_ecdh_curve = prime256v1` (one curve, even on OpenSSL
   3.5) and reject X25519MLKEM768; PostgreSQL 18 has `ssl_groups` (default
   `X25519:prime256v1`) and negotiates X25519MLKEM768 once it is listed.
   MySQL 8.0/8.4 offer only P-256/384/521, even on OpenSSL 3.5. MariaDB 11.8 and
