@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **German reports.** `--lang de` (or a `de_*` locale with `--lang auto`) writes
+  the scan report and `plan` in German. Every rule note, recommendation and plan
+  step in `default.yaml` / `actions.yaml` now has `de` beside `ja` and `en`; a
+  test checks that each text exists in all three languages with the same
+  `{placeholders}`. Other locales still fall back to English.
+
 ## 0.4.0
 
 - **Databases (#10, #11, #12).** `scan` speaks PostgreSQL's `SSLRequest`

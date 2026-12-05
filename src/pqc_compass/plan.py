@@ -125,6 +125,21 @@ class Host:
 
 # --- presentation helpers --------------------------------------------------------------
 
+# Words the code itself puts into action texts, by report language.
+_WORDS = {
+    "ja": {"line": "（{n}行目）", "sep": "、", "your_domain": "<自分のドメイン>",
+           "this_os": "このサーバーのOS", "a_release": "OpenSSL 3.5 以上を含むリリース"},
+    "en": {"line": " (line {n})", "sep": ", ", "your_domain": "<your-domain>",
+           "this_os": "this host's OS", "a_release": "a release with OpenSSL 3.5+"},
+    "de": {"line": " (Zeile {n})", "sep": ", ", "your_domain": "<ihre-domain>",
+           "this_os": "das Betriebssystem dieses Hosts", "a_release": "eine Version mit OpenSSL 3.5+"},
+}
+
+
+def _w(lang: str, key: str) -> str:
+    return _WORDS.get(lang, _WORDS["en"])[key]
+
+
 def _where(findings: list[Finding], lang: str) -> str:
     by_target: dict[str, set[int]] = {}
     for f in findings:
@@ -137,9 +152,9 @@ def _where(findings: list[Finding], lang: str) -> str:
         text = f"`{name}`"
         if lines:
             nums = ", ".join(str(n) for n in sorted(lines))
-            text += f"（{nums}行目）" if lang == "ja" else f" (line {nums})"
+            text += _w(lang, "line").format(n=nums)
         parts.append(text)
-    return "、".join(parts) if lang == "ja" else ", ".join(parts)
+    return _w(lang, "sep").join(parts)
 
 
 def _algs(findings: list[Finding]) -> str:
@@ -151,7 +166,7 @@ def _scan_targets(findings: list[Finding], lang: str) -> str:
                    if "://" in f.observation.target
                    and not f.observation.target.startswith(("file://", "host://"))})
     if not nets:
-        return "<自分のドメイン>" if lang == "ja" else "<your-domain>"
+        return _w(lang, "your_domain")
     return " ".join(t.replace("tls://", "").replace(":443", "") if t.startswith("tls://") else t
                     for t in nets)
 
@@ -323,7 +338,6 @@ class Planner:
         h, data = self.host, self.cat.data
         releases = data.get("os_releases", {}).get(h.os_id or "", {})
         to_key = data.get("upgrade_to", {}).get(h.os_id or "")
-        ja = self.lang == "ja"
         target = releases.get(to_key, {}) if to_key else {}
         # Distro-specific steps whenever the verified target release is newer than this one.
         older = bool(h.os_version) and _version(h.os_version) < _version(to_key or "")
@@ -331,9 +345,8 @@ class Planner:
         name = {"ubuntu": "Ubuntu", "debian": "Debian", "alpine": "Alpine"}.get(h.os_id or "", h.os_id or "")
         known = variant != "generic"
         values = {
-            "os_from": h.os_pretty or ("このサーバーのOS" if ja else "this host's OS"),
-            "os_to": f"{name} {to_key}" if known else
-                     ("OpenSSL 3.5 以上を含むリリース" if ja else "a release with OpenSSL 3.5+"),
+            "os_from": h.os_pretty or _w(self.lang, "this_os"),
+            "os_to": f"{name} {to_key}" if known else _w(self.lang, "a_release"),
             "os_to_version": to_key if known else "",
             "openssl_from": h.openssl or "?",
             "openssl_to": target.get("openssl", "3.5+") if known else "3.5+",
