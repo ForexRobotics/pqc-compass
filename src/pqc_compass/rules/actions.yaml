@@ -282,6 +282,39 @@ actions:
       en: "`pqc-compass scan {scan_targets}` lists none of them"
       de: "`pqc-compass scan {scan_targets}` zeigt keinen davon mehr"
 
+  replace-p256-ca-chain:
+    effort: medium
+    risk: high
+    title:
+      ja: "P-256 の CA を含まない証明書に切り替える（Chrome、2027年3月15日）"
+      en: "Switch to a certificate without a P-256 CA (Chrome, 2027-03-15)"
+      de: "Auf ein Zertifikat ohne P-256-CA umsteigen (Chrome, 15.03.2027)"
+    why:
+      ja: "{where} の証明書チェーンに、鍵が ECDSA P-256 の CA（{cas}）が入っています。Chrome は 2027年3月15日 00:00 UTC から、Chrome Root Store につながるチェーンにこうした CA が1つでもあると、警告画面を出して接続させません（Chrome Root Program、2026年12月3日発表）。期限より前に発行された証明書も、その日から使えなくなります。"
+      en: "The certificate chain of {where} contains a CA whose key is ECDSA P-256 ({cas}). From 2027-03-15 00:00 UTC, Chrome shows a full-page warning for any chain to the Chrome Root Store that contains such a CA (Chrome Root Program, announced 2026-12-03). Certificates issued before the deadline stop working on that day too."
+      de: "Die Zertifikatskette von {where} enthält eine CA mit ECDSA-P-256-Schlüssel ({cas}). Ab 15.03.2027 00:00 UTC zeigt Chrome für jede Kette zum Chrome Root Store mit einer solchen CA eine ganzseitige Warnung (Chrome Root Program, angekündigt am 03.12.2026). Auch vor der Frist ausgestellte Zertifikate funktionieren ab diesem Tag nicht mehr."
+    variants:
+      generic:
+        ja: |
+          1. 証明書を発行した CA かホスティング事業者に、CA の鍵が P-384 か RSA 3072ビット以上の階層から発行し直してもらいます（Chrome Root Program の推奨）。
+          2. ACME で自動更新している場合は、CA を切り替えるのも手です。Let's Encrypt の ECDSA 中間 CA（E7、E8、YE1〜YE3）は P-384 です（letsencrypt.org/certificates）。
+          3. 新しい証明書を入れたら、サーバーが送るチェーン（fullchain）も新しいものに替わっているか確認します：`openssl s_client -connect <ホスト>:443 -showcerts`
+          社内だけで使う CA（Chrome Root Store に入っていない）は今回の対象外ですが、同じ理由で P-384 への移行を計画してください。
+        en: |
+          1. Ask the CA or hosting provider that issued the certificate to reissue it from a hierarchy whose CA keys are P-384 or RSA-3072+ (the Chrome Root Program's recommendation).
+          2. If you renew through ACME, switching CA is an option. Let's Encrypt's ECDSA intermediates (E7, E8, YE1-YE3) are P-384 (letsencrypt.org/certificates).
+          3. After installing it, check that the server sends the new chain (fullchain) too: `openssl s_client -connect <host>:443 -showcerts`
+          A CA used only inside your organisation (not in the Chrome Root Store) is not affected by this change, but plan its move to P-384 for the same reason.
+        de: |
+          1. Bitten Sie die CA oder den Hosting-Anbieter, das Zertifikat aus einer Hierarchie mit CA-Schlüsseln P-384 oder RSA-3072+ neu auszustellen (Empfehlung des Chrome Root Program).
+          2. Wenn Sie per ACME erneuern, ist ein CA-Wechsel eine Möglichkeit. Die ECDSA-Zwischen-CAs von Let's Encrypt (E7, E8, YE1-YE3) nutzen P-384 (letsencrypt.org/certificates).
+          3. Prüfen Sie nach der Installation, ob der Server auch die neue Kette (fullchain) sendet: `openssl s_client -connect <host>:443 -showcerts`
+          Eine nur intern genutzte CA (nicht im Chrome Root Store) ist von dieser Änderung nicht betroffen; planen Sie ihren Umstieg auf P-384 aber aus demselben Grund.
+    verify:
+      ja: "`pqc-compass scan {scan_targets}` でチェーンに P-256 の CA が出ない"
+      en: "`pqc-compass scan {scan_targets}` shows no P-256 CA in the chain"
+      de: "`pqc-compass scan {scan_targets}` zeigt keine P-256-CA in der Kette"
+
   reissue-weak-certificate:
     effort: low
     risk: low
@@ -296,14 +329,14 @@ actions:
     variants:
       generic:
         ja: |
-          {where} を、RSA 3072ビット以上か ECDSA P-256 以上・SHA-256 以上で再発行します。
-          Let's Encrypt（certbot）なら：`sudo certbot renew --force-renewal --key-type ecdsa`
+          {where} を、RSA 3072ビット以上か ECDSA P-384 で、SHA-256 以上の署名で再発行します（P-256 は Google がサーバー鍵でも置き換えを強く勧めています）。
+          Let's Encrypt（certbot）なら：`sudo certbot renew --force-renewal --key-type ecdsa --elliptic-curve secp384r1`
         en: |
-          Reissue {where} with RSA-3072 or larger, or ECDSA P-256 or larger, signed with SHA-256 or better.
-          With Let's Encrypt (certbot): `sudo certbot renew --force-renewal --key-type ecdsa`
+          Reissue {where} with RSA-3072 or larger, or ECDSA P-384, signed with SHA-256 or better (Google strongly encourages replacing P-256 server keys too).
+          With Let's Encrypt (certbot): `sudo certbot renew --force-renewal --key-type ecdsa --elliptic-curve secp384r1`
         de: |
-          Stellen Sie {where} mit RSA-3072 oder größer bzw. ECDSA P-256 oder größer neu aus, signiert mit SHA-256 oder besser.
-          Mit Let's Encrypt (certbot): `sudo certbot renew --force-renewal --key-type ecdsa`
+          Stellen Sie {where} mit RSA-3072 oder größer bzw. ECDSA P-384 neu aus, signiert mit SHA-256 oder besser (Google empfiehlt dringend, auch P-256-Server-Schlüssel zu ersetzen).
+          Mit Let's Encrypt (certbot): `sudo certbot renew --force-renewal --key-type ecdsa --elliptic-curve secp384r1`
     verify:
       ja: "`pqc-compass local` / `pqc-compass scan {scan_targets}` で L0 の証明書が出ないこと"
       en: "`pqc-compass local` / `pqc-compass scan {scan_targets}` show no L0 certificate"

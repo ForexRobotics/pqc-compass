@@ -189,7 +189,31 @@ rules:
     note: {ja: "弱い鍵交換（RFC 8247で使用しないよう求められているMODPグループ）", en: "weak key exchange (MODP group RFC 8247 says not to use)", de: "schwacher Schlüsselaustausch (MODP-Gruppe, von der RFC 8247 abrät)"}
     recommendation: {ja: 無効化する, en: disable it, de: "deaktivieren"}
 
+  # A CA key on ECDSA P-256 anywhere in a server's chain: the Chrome Root Program
+  # announced on 2026-12-03 (CCADB public list, "Chrome will soon block certificate
+  # chains that include P-256 CA keys") that from 2027-03-15 00:00 UTC Chrome
+  # blocks TLS server certificates chaining to the Chrome Root Store if any CA
+  # certificate in the chain has a P-256 key; it recommends P-384 or RSA-3072+.
+  # Role "chain" = the CA certificates a server sends (or a fullchain file holds).
+  - match: 'ECDSA-secp256r1'
+    category: certificate
+    role: chain
+    level: L0
+    min_weight: 1.0
+    family: classic
+    note: {ja: "CAの鍵がECDSA P-256。公的に信頼されたチェーンなら、Chromeは2027年3月15日から警告画面を出して接続させない", en: "CA key is ECDSA P-256: for a publicly trusted chain, Chrome shows a full-page warning from 2027-03-15", de: "CA-Schlüssel ist ECDSA P-256: bei einer öffentlich vertrauenswürdigen Kette zeigt Chrome ab 15.03.2027 eine ganzseitige Warnung"}
+    recommendation: {ja: "CAの鍵がP-384かRSA 3072ビット以上の証明書に、3月15日より前に切り替える", en: "switch before 2027-03-15 to a certificate whose CA keys are P-384 or RSA-3072+", de: "vor dem 15.03.2027 auf ein Zertifikat umsteigen, dessen CA-Schlüssel P-384 oder RSA-3072+ sind"}
+
   # ---------------------------------------------------------------- classical (L1)
+  # A server's own P-256 key is not blocked, but Google "strongly encourages"
+  # replacing P-256 server keys (same announcement, 2026-12-03).
+  - match: 'ECDSA-secp256r1'
+    category: certificate
+    role: in-use
+    level: L1
+    family: classic
+    note: {ja: "サーバー証明書の鍵がECDSA P-256（量子計算機で解読可能。GoogleはP-256のサーバー鍵の置き換えを強く勧めている）", en: "server key is ECDSA P-256 (quantum-vulnerable; Google strongly encourages replacing P-256 server keys)", de: "Server-Schlüssel ist ECDSA P-256 (durch Quantencomputer angreifbar; Google empfiehlt dringend, P-256-Server-Schlüssel zu ersetzen)"}
+    recommendation: {ja: "次の更新でP-384の鍵にする", en: "use a P-384 key at the next renewal", de: "bei der nächsten Erneuerung einen P-384-Schlüssel verwenden"}
   - match: 'x25519'
     category: key-exchange
     protocol: wireguard

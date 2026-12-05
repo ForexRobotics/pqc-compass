@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **P-256 CA keys (Chrome, 2027-03-15).** The Chrome Root Program announced on
+  2026-12-03 that from 2027-03-15 00:00 UTC Chrome blocks TLS server certificates
+  chaining to the Chrome Root Store if any CA certificate in the chain has an
+  ECDSA P-256 key. `scan` now reads the CA certificates the server sends (from
+  the handshake on Python 3.13+, otherwise from the Certificate message of an
+  ordinary TLS 1.2 handshake), and `local`/`files` already see fullchain files.
+  A P-256 CA key is L0 at full weight; `plan` adds "Switch to a certificate
+  without a P-256 CA" with the CA's name and the deadline.
+- A server's own P-256 key stays L1 but now recommends P-384 (Google strongly
+  encourages replacing P-256 server keys). "Reissue weak certificates" now says
+  ECDSA P-384 and `certbot ... --key-type ecdsa --elliptic-curve secp384r1`.
+- Rules can be limited to one role (`role:`) and kept from being weighted down
+  (`min_weight:`).
+
 ## 0.5.0
 
 - **MQTT (#18).** `scan mqtts://` (8883). New `mosquitto` plugin: one target

@@ -229,6 +229,7 @@ class Planner:
         actions += self._plaintext()
         actions += self._legacy_tls()
         actions += self._weak_ssh()
+        actions += self._p256_ca()
         actions += self._weak_certs()
         upgrade = self._tls_pq(actions)
         actions += self._postfix_pq(upgrade)
@@ -300,6 +301,14 @@ class Planner:
         local = self.host.openssh is not None
         return [self._make("disable-weak-ssh", "local" if local else "generic", fs,
                            {"ssh_lines": "\n".join(lines)})]
+
+    def _p256_ca(self) -> list[Action]:
+        fs = [f for f in self._select(levels={"L0"}, categories={"certificate"}, roles={"chain"})
+              if f.observation.algorithm == "ECDSA-secp256r1"]
+        if not fs:
+            return []
+        cas = sorted({str(f.observation.detail.get("subject", "?")) for f in fs})
+        return [self._make("replace-p256-ca-chain", "generic", fs, {"cas": ", ".join(cas)})]
 
     def _weak_certs(self) -> list[Action]:
         fs = self._select(levels={"L0"}, categories={"certificate", "signature"}, roles={"in-use"})
