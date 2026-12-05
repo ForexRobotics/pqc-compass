@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+From the field test of 0.2.0 on a production Ubuntu 24.04 web server:
+
+- **`plan`: steps that must wait come last.** "Pin groups after the OS upgrade"
+  was listed above "disable TLS 1.0/1.1", which can be done today. Actions that
+  depend on another now follow everything that can be done now.
+- **nginx / Apache: only loaded configuration counts (#7).** Includes are
+  followed from `nginx.conf` / `apache2.conf` / `httpd.conf` (globs, relative
+  paths, Apache directory includes, `ServerRoot`). Files that are never included,
+  and certificates named only by them, get role `unused` (weight 0.1) and leave
+  the posture and the plan. The field-test server's unused
+  `snippets/snakeoil.conf` no longer makes its self-signed certificate look in use.
+  When no main config file is found, every file still counts.
+
 ## 0.2.0
 
 - **`pqc-compass plan`: from report to action.** Groups findings into actions

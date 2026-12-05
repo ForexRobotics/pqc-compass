@@ -43,8 +43,8 @@ FIELD_TEST = host("ubuntu", "24.04", "3.0.13", pretty="Ubuntu 24.04.5 LTS") + [
 def test_field_test_plan_order_and_upgrade_target():
     actions = plan(FIELD_TEST)
     ids = [a.id for a in actions]
-    assert ids[:2] == ["os-upgrade-for-pq", "restrict-tls-groups"]
-    assert "disable-legacy-tls" in ids
+    # what can be done now first; the step that must wait for the upgrade after it
+    assert ids[:3] == ["os-upgrade-for-pq", "disable-legacy-tls", "restrict-tls-groups"]
     assert ids[-2:] == ["watch-pq-certificates", "watch-lattice-only"]
     up = actions[0]
     assert "Ubuntu 26.04" in up.title and "do-release-upgrade" in up.steps

@@ -135,9 +135,69 @@ _PROTO_NAMES = {"tlsv1": "TLS1.0", "tlsv1.0": "TLS1.0", "tlsv1.1": "TLS1.1", "tl
                 "tlsv1.3": "TLS1.3", "sslv2": "SSLv2", "sslv3": "SSLv3"}
 
 
-def scan_tls_configs(paths: list[Path], product: str) -> tuple[list[Observation], list[Path]]:
+# Entry points and include directives, to tell loaded configuration from files
+# that only sit in the directory (field test: an unused snippets/snakeoil.conf
+# made its self-signed certificate look "in use").
+_INCLUDES = {
+    "nginx": (re.compile(r"^include\s+(\S+?);?$", re.I),
+              ["/etc/nginx/nginx.conf"]),
+    "apache": (re.compile(r"^Include(?:Optional)?\s+(\S+)$", re.I),
+               ["/etc/apache2/apache2.conf", "/etc/apache2/httpd.conf", "/etc/httpd/conf/httpd.conf"]),
+}
+_SERVER_ROOT = re.compile(r"^ServerRoot\s+(\S+)$", re.I)
+
+
+def active_files(product: str, root: str = "") -> set[str] | None:
+    """Files the server actually loads, following includes from its main config.
+
+    Returns None when no main config is found, so callers treat every file as
+    loaded rather than guess.
+    """
+    spec = _INCLUDES.get(product)
+    if not spec:
+        return None
+    rx, entries = spec
+    entry = next((e for e in entries if Path(root + e).is_file()), None)
+    if entry is None:
+        return None
+    # nginx resolves relative includes against its prefix (/etc/nginx); Apache
+    # against ServerRoot (the main file's directory, or /etc/httpd on RHEL).
+    base = str(Path(entry).parent)
+    if entry == "/etc/httpd/conf/httpd.conf":
+        base = "/etc/httpd"
+    seen: set[str] = set()
+    queue = [Path(root + entry)]
+    while queue:
+        p = queue.pop()
+        key = str(p.resolve())
+        if key in seen or not p.is_file():
+            continue
+        seen.add(key)
+        for _n, line in _strip_comments(_read(p)):
+            m = _SERVER_ROOT.match(line)
+            if m and product == "apache":
+                base = m.group(1).strip("\"'")
+                continue
+            m = rx.match(line)
+            if not m:
+                continue
+            pattern = m.group(1).strip("\"'")
+            if not pattern.startswith("/"):
+                pattern = f"{base}/{pattern}"
+            for hit in sorted(glob.glob(root + pattern)):
+                hp = Path(hit)
+                if hp.is_dir():  # Apache: including a directory loads every file in it
+                    queue += [c for c in sorted(hp.rglob("*")) if c.is_file()]
+                else:
+                    queue.append(hp)
+    return seen
+
+
+def scan_tls_configs(paths: list[Path], product: str, active: set[str] | None = None,
+                     ) -> tuple[list[Observation], dict[str, set[str]]]:
+    """Parse TLS directives. Returns observations and {certificate path: files naming it}."""
     obs: list[Observation] = []
-    certs: list[Path] = []
+    cert_refs: dict[str, set[str]] = {}
     for p in paths:
         blocks: list[str] = []  # nginx block nesting, e.g. ["http", "server"]
         for n, line in _strip_comments(_read(p)):
@@ -173,11 +233,18 @@ def scan_tls_configs(paths: list[Path], product: str) -> tuple[list[Observation]
                 elif kind == "cert":
                     cp = Path(val.strip("\"'"))
                     if cp.is_file():
-                        certs.append(cp)
+                        cert_refs.setdefault(str(cp), set()).add(str(p))
                 break
     if product == "nginx":
         _mark_overridden_nginx_protocols(obs)
-    return obs, certs
+    if active is not None:
+        loaded = [o for o in obs if o.target[len("file://"):] in active
+                  or str(Path(o.target[len("file://"):]).resolve()) in active]
+        for o in obs:
+            if o not in loaded:
+                o.role = "unused"
+                o.detail["note"] = "not included from the main configuration"
+    return obs, cert_refs
 
 
 def _mark_overridden_nginx_protocols(obs: list[Observation]) -> None:
@@ -260,15 +327,33 @@ def scan_local(root: str = "", include_libraries: bool = True) -> list[Observati
     sshd_paths = _files(DEFAULT_GLOBS["sshd"], root)
     sshd_obs = scan_sshd(sshd_paths)
     obs += sshd_obs
-    cert_paths: list[Path] = []
+    cert_refs: dict[str, set[str]] = {}
     tls_obs: list[Observation] = []
+    loaded: set[str] = set()
+    unknown_products: set[str] = set()
     for product in ("nginx", "apache", "haproxy", "openssl"):
-        o, c = scan_tls_configs(_files(DEFAULT_GLOBS[product], root), product)
+        files = _files(DEFAULT_GLOBS[product], root)
+        active = active_files(product, root)
+        if active is None:
+            unknown_products.add(product)
+        else:
+            loaded |= active
+        o, refs = scan_tls_configs(files, product, active)
         tls_obs += o
-        cert_paths += c
+        for cert, files_naming in refs.items():
+            cert_refs.setdefault(cert, set()).update(files_naming)
     obs += tls_obs
-    for cp in sorted(set(cert_paths)):
-        obs += scan_cert_files(cp)
+    checked = {str(p.resolve()) for prod in ("nginx", "apache")
+               if prod not in unknown_products for p in _files(DEFAULT_GLOBS[prod], root)}
+    for cert in sorted(cert_refs):
+        cert_obs = scan_cert_files(Path(cert))
+        refs = {str(Path(r).resolve()) for r in cert_refs[cert]}
+        # unused only when every file that names it was checked and none is loaded
+        if refs and refs <= checked and not (refs & loaded):
+            for o in cert_obs:
+                o.role = "unused"
+                o.detail["note"] = "referenced only from configuration that is not loaded"
+        obs += cert_obs
     if include_libraries:
         libs = scan_libraries()
         obs += libs
@@ -290,7 +375,7 @@ def _infer_defaults(sshd_paths, sshd_obs, tls_obs, libs) -> list[Observation]:
         servers: dict[str, str] = {}
         with_groups: set[str] = set()
         for o in tls_obs:
-            if o.protocol == "openssl":
+            if o.protocol == "openssl" or o.role == "unused":
                 continue
             servers.setdefault(o.target, o.protocol)
             if o.category == KEX:

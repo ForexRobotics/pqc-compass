@@ -275,3 +275,52 @@ def test_rule_texts_are_complete():
                 continue
             assert set(text) == {"ja", "en"}, (rule["match"], key, text)
             assert all(isinstance(v, str) and v for v in text.values()), (rule["match"], key, text)
+
+
+def _write(root: Path, rel: str, text: str) -> Path:
+    p = root / rel.lstrip("/")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    return p
+
+
+def test_nginx_unincluded_snippet_is_unused(tmp_path: Path):
+    # Field test: snippets/snakeoil.conf sits in /etc/nginx but no site includes it.
+    (tmp_path / "site").mkdir()
+    (tmp_path / "snake").mkdir()
+    site_cert = _self_signed(tmp_path / "site")
+    snake_cert = _self_signed(tmp_path / "snake")
+    _write(tmp_path, "/etc/nginx/nginx.conf",
+           "http {\n    include /etc/nginx/conf.d/*.conf;\n    include /etc/nginx/sites-enabled/*;\n}\n")
+    _write(tmp_path, "/etc/nginx/sites-enabled/site",
+           f"server {{\n    listen 443 ssl;\n    include snippets/tls.conf;\n"
+           f"    ssl_certificate {site_cert};\n}}\n")
+    _write(tmp_path, "/etc/nginx/snippets/tls.conf", "ssl_protocols TLSv1.2 TLSv1.3;\n")
+    _write(tmp_path, "/etc/nginx/snippets/snakeoil.conf", f"ssl_certificate {snake_cert};\n")
+    obs = configs.scan_local(str(tmp_path), include_libraries=False)
+    roles: dict[tuple[str, str], set[str]] = {}
+    for o in obs:
+        roles.setdefault((o.target, o.category), set()).add(o.role)
+    assert roles[(f"file://{site_cert}", "certificate")] == {"in-use", "chain"}
+    assert roles[(f"file://{snake_cert}", "certificate")] == {"unused"}
+    # snippets included by a site count as loaded (relative include)
+    assert roles[(f"file://{tmp_path}/etc/nginx/snippets/tls.conf", "protocol-version")] == {"configured"}
+    p = posture(RULES.evaluate(obs))
+    assert p.get(f"file://{snake_cert}", {}).get("authentication") is None
+
+
+def test_apache_sites_available_is_unused(tmp_path: Path):
+    _write(tmp_path, "/etc/apache2/apache2.conf", "IncludeOptional sites-enabled/*.conf\n")
+    _write(tmp_path, "/etc/apache2/sites-enabled/a.conf", "SSLProtocol -all +TLSv1.2 +TLSv1.3\n")
+    _write(tmp_path, "/etc/apache2/sites-available/old.conf", "SSLProtocol all +TLSv1\n")
+    obs = configs.scan_local(str(tmp_path), include_libraries=False)
+    tls10 = [o for o in obs if o.algorithm == "TLS1.0"]
+    assert [o.role for o in tls10] == ["unused"]
+    assert all(not p["weak_options"] for p in posture(RULES.evaluate(obs)).values())
+
+
+def test_without_main_config_everything_counts(tmp_path: Path):
+    # No nginx.conf found: do not guess, treat every file as loaded.
+    _write(tmp_path, "/etc/nginx/conf.d/x.conf", "ssl_protocols TLSv1 TLSv1.2;\n")
+    obs = configs.scan_local(str(tmp_path), include_libraries=False)
+    assert [o.role for o in obs if o.algorithm == "TLS1.0"] == ["configured"]

@@ -116,7 +116,7 @@ def posture(findings: list[Finding]) -> dict[str, dict]:
         if not auth:  # SSH: host keys are only "supported"; take the best one offered
             hk = [f.level for f in fs if f.observation.category == "host-key"]
             auth = [max(hk)] if hk else []
-        weak = [f for f in fs if f.level == "L0" and f.observation.role != "overridden"]
+        weak = [f for f in fs if f.level == "L0" and f.observation.role not in ("overridden", "unused")]
         summary[target] = {
             "key_exchange": worst_level(kex),
             "authentication": worst_level(auth),
