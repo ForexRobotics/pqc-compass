@@ -32,71 +32,71 @@ rules:
   - match: '.*(mceliece|hqc|bike).*'
     level: L3
     family: hybrid-code
-    note: {ja: 符号ベースのPQ方式を含む, en: includes a code-based PQ scheme}
+    note: {ja: 符号ベースのPQ方式を含む, en: includes a code-based PQ scheme, de: "enthält ein codebasiertes PQ-Verfahren"}
   - match: '(SLH-DSA|SPHINCS|slh-dsa|ssh-slh-dsa).*'
     level: L3
     family: hash
-    note: {ja: ハッシュベース署名（格子に依存しない）, en: hash-based signature (no lattice dependency)}
+    note: {ja: ハッシュベース署名（格子に依存しない）, en: hash-based signature (no lattice dependency), de: "hashbasierte Signatur (keine Abhängigkeit von Gittern)"}
   - match: '(HSS-LMS|LMS|XMSS).*'
     level: L3
     family: hash
-    note: {ja: ステートフルなハッシュベース署名。状態管理が前提, en: stateful hash-based signature; requires state management}
+    note: {ja: ステートフルなハッシュベース署名。状態管理が前提, en: stateful hash-based signature; requires state management, de: "zustandsbehaftete hashbasierte Signatur; erfordert Zustandsverwaltung"}
 
   # ---------------------------------------------------------------- lattice PQ (L2)
   - match: '(X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|mlkem768x25519-sha256|mlkem768nistp256-sha256|mlkem1024nistp384-sha384)'
     level: L2
     family: hybrid-lattice
-    note: {ja: 古典ECDH＋ML-KEMのハイブリッド。PQ側は格子のみ, en: classical ECDH + ML-KEM hybrid; PQ part is lattice-only}
-    recommendation: {ja: 現状の推奨構成。格子以外の方式を組み合わせる選択肢を検討する, en: current best practice; consider adding a non-lattice component for long-lived secrets}
+    note: {ja: 古典ECDH＋ML-KEMのハイブリッド。PQ側は格子のみ, en: classical ECDH + ML-KEM hybrid; PQ part is lattice-only, de: "Hybrid aus klassischem ECDH und ML-KEM; der PQ-Teil beruht nur auf Gittern"}
+    recommendation: {ja: 現状の推奨構成。格子以外の方式を組み合わせる選択肢を検討する, en: current best practice; consider adding a non-lattice component for long-lived secrets, de: "aktueller Stand der Technik; für langlebige Geheimnisse eine Komponente ohne Gitter ergänzen"}
   - match: 'sntrup761x25519-sha512(@openssh\.com)?'
     level: L2
     family: hybrid-lattice
-    note: {ja: NTRU Primeとのハイブリッド（格子系、NIST標準外）, en: 'NTRU Prime hybrid (lattice, not NIST-standardised)'}
-    recommendation: {ja: OpenSSH 10系に更新し mlkem768x25519-sha256 を優先する, en: update to OpenSSH 10.x and prefer mlkem768x25519-sha256}
+    note: {ja: NTRU Primeとのハイブリッド（格子系、NIST標準外）, en: 'NTRU Prime hybrid (lattice, not NIST-standardised)', de: "NTRU-Prime-Hybrid (Gitter, nicht von NIST standardisiert)"}
+    recommendation: {ja: OpenSSH 10系に更新し mlkem768x25519-sha256 を優先する, en: update to OpenSSH 10.x and prefer mlkem768x25519-sha256, de: "auf OpenSSH 10.x aktualisieren und mlkem768x25519-sha256 bevorzugen"}
   - match: '(MLKEM(512|768|1024)|ML-KEM-(512|768|1024))'
     level: L2
     family: lattice
-    note: {ja: 純粋なML-KEM（古典方式の保険なし）, en: pure ML-KEM (no classical fallback)}
+    note: {ja: 純粋なML-KEM（古典方式の保険なし）, en: pure ML-KEM (no classical fallback), de: "reines ML-KEM (ohne klassische Absicherung)"}
   - match: 'X25519Kyber768Draft00'
     level: L2
     family: hybrid-lattice
-    note: {ja: 標準化前のKyber。廃止予定, en: 'pre-standard Kyber, obsolete'}
-    recommendation: {ja: X25519MLKEM768 に置き換える, en: replace with X25519MLKEM768}
+    note: {ja: 標準化前のKyber。廃止予定, en: 'pre-standard Kyber, obsolete', de: "Kyber aus der Zeit vor dem Standard, veraltet"}
+    recommendation: {ja: X25519MLKEM768 に置き換える, en: replace with X25519MLKEM768, de: "durch X25519MLKEM768 ersetzen"}
   - match: '(ML-DSA-(44|65|87)|.*mldsa.*|.*ml-dsa.*)'
     level: L2
     family: lattice
-    note: {ja: 格子ベース署名, en: lattice-based signature}
-    recommendation: {ja: 長寿命の信頼の起点にはハッシュ署名（LMS/XMSS/SLH-DSA）の併用を検討, en: for long-lived roots of trust consider hash-based signatures}
+    note: {ja: 格子ベース署名, en: lattice-based signature, de: "gitterbasierte Signatur"}
+    recommendation: {ja: 長寿命の信頼の起点にはハッシュ署名（LMS/XMSS/SLH-DSA）の併用を検討, en: for long-lived roots of trust consider hash-based signatures, de: "für langlebige Vertrauensanker hashbasierte Signaturen erwägen"}
 
   # ---------------------------------------------------------------- installed libraries
   - match: 'OpenSSL-(0\..*|1\..*|3\.[0-4]\..*)'
     category: library
     level: L1
     family: classic
-    note: {ja: ML-KEM/ML-DSAに非対応のOpenSSL, en: OpenSSL without ML-KEM/ML-DSA}
-    recommendation: {ja: OpenSSL 3.5（LTS）以上に更新する, en: upgrade to OpenSSL 3.5 LTS or later}
+    note: {ja: ML-KEM/ML-DSAに非対応のOpenSSL, en: OpenSSL without ML-KEM/ML-DSA, de: "OpenSSL ohne ML-KEM/ML-DSA"}
+    recommendation: {ja: OpenSSL 3.5（LTS）以上に更新する, en: upgrade to OpenSSL 3.5 LTS or later, de: "auf OpenSSL 3.5 LTS oder neuer aktualisieren"}
   - match: 'OpenSSL-.*'
     category: library
     level: INFO
     family: lattice
-    note: {ja: ML-KEM/ML-DSA/SLH-DSA対応, en: supports ML-KEM/ML-DSA/SLH-DSA}
+    note: {ja: ML-KEM/ML-DSA/SLH-DSA対応, en: supports ML-KEM/ML-DSA/SLH-DSA, de: "unterstützt ML-KEM/ML-DSA/SLH-DSA"}
   - match: 'OpenSSH-([1-8]\..*)'
     category: library
     level: L1
     family: classic
-    note: {ja: PQ鍵交換に非対応のOpenSSH, en: OpenSSH without PQ key exchange}
-    recommendation: {ja: OpenSSH 10系に更新する, en: upgrade to OpenSSH 10.x}
+    note: {ja: PQ鍵交換に非対応のOpenSSH, en: OpenSSH without PQ key exchange, de: "OpenSSH ohne PQ-Schlüsselaustausch"}
+    recommendation: {ja: OpenSSH 10系に更新する, en: upgrade to OpenSSH 10.x, de: "auf OpenSSH 10.x aktualisieren"}
   - match: 'OpenSSH-9\.[0-8]'
     category: library
     level: L2
     family: hybrid-lattice
-    note: {ja: sntrup761のみ対応（ML-KEMは9.9以降）, en: sntrup761 only (ML-KEM from 9.9)}
-    recommendation: {ja: OpenSSH 10系に更新する, en: upgrade to OpenSSH 10.x}
+    note: {ja: sntrup761のみ対応（ML-KEMは9.9以降）, en: sntrup761 only (ML-KEM from 9.9), de: "nur sntrup761 (ML-KEM ab 9.9)"}
+    recommendation: {ja: OpenSSH 10系に更新する, en: upgrade to OpenSSH 10.x, de: "auf OpenSSH 10.x aktualisieren"}
   - match: 'OpenSSH-.*'
     category: library
     level: INFO
     family: hybrid-lattice
-    note: {ja: mlkem768x25519-sha256対応, en: supports mlkem768x25519-sha256}
+    note: {ja: mlkem768x25519-sha256対応, en: supports mlkem768x25519-sha256, de: "unterstützt mlkem768x25519-sha256"}
   - match: '.*'
     category: note
     level: INFO
@@ -105,63 +105,63 @@ rules:
     category: os
     level: INFO
     family: unknown
-    note: {ja: OSとリリース（対応手順の出し分けに使う）, en: operating system and release (used by `plan`)}
+    note: {ja: OSとリリース（対応手順の出し分けに使う）, en: operating system and release (used by `plan`), de: "Betriebssystem und Version (für `plan`)"}
 
   # ---------------------------------------------------------------- protocol versions
   - match: 'plaintext'
     category: protocol-version
     level: L0
     family: protocol
-    note: {ja: TLSが無効（通信が暗号化されない）, en: TLS is turned off (traffic is not encrypted)}
-    recommendation: {ja: TLSを有効にする, en: turn TLS on}
+    note: {ja: TLSが無効（通信が暗号化されない）, en: TLS is turned off (traffic is not encrypted), de: "TLS ist ausgeschaltet (der Verkehr ist unverschlüsselt)"}
+    recommendation: {ja: TLSを有効にする, en: turn TLS on, de: "TLS einschalten"}
   - match: '(TLS1\.0|TLS1\.1|SSLv[23])'
     category: protocol-version
     level: L0
     family: protocol
-    note: {ja: 廃止済みのプロトコル, en: deprecated protocol version}
-    recommendation: {ja: 無効化する, en: disable it}
+    note: {ja: 廃止済みのプロトコル, en: deprecated protocol version, de: "veraltete Protokollversion"}
+    recommendation: {ja: 無効化する, en: disable it, de: "deaktivieren"}
   - match: 'TLS1\.2'
     category: protocol-version
     level: INFO
     family: protocol
-    note: {ja: TLS 1.2ではPQ鍵交換を使えない, en: no PQ key exchange is possible over TLS 1.2}
+    note: {ja: TLS 1.2ではPQ鍵交換を使えない, en: no PQ key exchange is possible over TLS 1.2, de: "über TLS 1.2 ist kein PQ-Schlüsselaustausch möglich"}
   - match: 'TLS1\.3'
     category: protocol-version
     level: INFO
     family: protocol
-    note: {ja: PQ鍵交換が可能なバージョン（ライブラリの対応が必要）, en: PQ key exchange possible (needs library support)}
+    note: {ja: PQ鍵交換が可能なバージョン（ライブラリの対応が必要）, en: PQ key exchange possible (needs library support), de: "PQ-Schlüsselaustausch möglich (Bibliothek muss ihn unterstützen)"}
 
   # ---------------------------------------------------------------- classical, weak (L0)
   - match: '(diffie-hellman-group1-sha1|diffie-hellman-group14-sha1|diffie-hellman-group-exchange-sha1)'
     category: key-exchange
     level: L0
     family: classic
-    note: {ja: 弱い鍵交換, en: weak key exchange}
-    recommendation: {ja: 無効化する, en: disable it}
+    note: {ja: 弱い鍵交換, en: weak key exchange, de: "schwacher Schlüsselaustausch"}
+    recommendation: {ja: 無効化する, en: disable it, de: "deaktivieren"}
   - match: '(ssh-rsa|ssh-dss|ssh-rsa-cert-v01@openssh\.com|ssh-dss-cert-v01@openssh\.com)'
     category: host-key
     level: L0
     family: classic
-    note: {ja: SHA-1またはDSAによるホスト鍵署名, en: SHA-1 or DSA host-key signature}
-    recommendation: {ja: 無効化する, en: disable it}
+    note: {ja: SHA-1またはDSAによるホスト鍵署名, en: SHA-1 or DSA host-key signature, de: "Host-Key-Signatur mit SHA-1 oder DSA"}
+    recommendation: {ja: 無効化する, en: disable it, de: "deaktivieren"}
   - match: '(RSA-(512|768|1024|1536)|DSA-.*)'
     category: certificate
     level: L0
     family: classic
-    note: {ja: 古典暗号としても鍵が短い, en: key too short even classically}
-    recommendation: {ja: 証明書を再発行する, en: reissue the certificate}
+    note: {ja: 古典暗号としても鍵が短い, en: key too short even classically, de: "Schlüssel schon klassisch zu kurz"}
+    recommendation: {ja: 証明書を再発行する, en: reissue the certificate, de: "Zertifikat neu ausstellen"}
   - match: '(sha1WithRSAEncryption|md5WithRSAEncryption|ecdsa-with-SHA1)'
     category: signature
     level: L0
     family: classic
-    note: {ja: SHA-1/MD5署名, en: SHA-1/MD5 signature}
-    recommendation: {ja: 証明書を再発行する, en: reissue the certificate}
+    note: {ja: SHA-1/MD5署名, en: SHA-1/MD5 signature, de: "Signatur mit SHA-1/MD5"}
+    recommendation: {ja: 証明書を再発行する, en: reissue the certificate, de: "Zertifikat neu ausstellen"}
   - match: '(3des-cbc|arcfour.*|blowfish-cbc|cast128-cbc|des-cbc.*)'
     category: cipher
     level: L0
     family: symmetric
-    note: {ja: 弱い共通鍵暗号, en: weak symmetric cipher}
-    recommendation: {ja: 無効化する, en: disable it}
+    note: {ja: 弱い共通鍵暗号, en: weak symmetric cipher, de: "schwache symmetrische Chiffre"}
+    recommendation: {ja: 無効化する, en: disable it, de: "deaktivieren"}
 
   # ---------------------------------------------------------------- classical (L1)
   # 2048-bit finite-field DH (RFC 7919) gives about 112 bits of classical
@@ -171,36 +171,36 @@ rules:
     category: key-exchange
     level: L1
     family: classic
-    note: {ja: 古典的な鍵交換のみ（112ビット相当、NISTは2030年まで許容）, en: classical key exchange only (about 112-bit; NIST allows it until 2030)}
-    recommendation: {ja: X25519MLKEM768 を有効化し、ffdhe2048 は無効化を検討する, en: enable X25519MLKEM768 and consider disabling ffdhe2048}
+    note: {ja: 古典的な鍵交換のみ（112ビット相当、NISTは2030年まで許容）, en: classical key exchange only (about 112-bit; NIST allows it until 2030), de: "nur klassischer Schlüsselaustausch (etwa 112 Bit; von NIST bis 2030 zugelassen)"}
+    recommendation: {ja: X25519MLKEM768 を有効化し、ffdhe2048 は無効化を検討する, en: enable X25519MLKEM768 and consider disabling ffdhe2048, de: "X25519MLKEM768 aktivieren und das Abschalten von ffdhe2048 erwägen"}
   - match: '(x25519|x448|secp(256|384|521)r1|ffdhe(3072|4096|6144|8192)|TLS1\.2-ECDHE)'
     category: key-exchange
     level: L1
     family: classic
-    note: {ja: 古典的な鍵交換のみ（量子計算機で解読可能）, en: classical key exchange only (quantum-vulnerable)}
-    recommendation: {ja: X25519MLKEM768 を有効化する（OpenSSL 3.5以上）, en: enable X25519MLKEM768 (OpenSSL 3.5+)}
+    note: {ja: 古典的な鍵交換のみ（量子計算機で解読可能）, en: classical key exchange only (quantum-vulnerable), de: "nur klassischer Schlüsselaustausch (durch Quantencomputer angreifbar)"}
+    recommendation: {ja: X25519MLKEM768 を有効化する（OpenSSL 3.5以上）, en: enable X25519MLKEM768 (OpenSSL 3.5+), de: "X25519MLKEM768 aktivieren (OpenSSL 3.5+)"}
   - match: '(curve25519-sha256(@libssh\.org)?|curve448-sha512|ecdh-sha2-nistp(256|384|521)|diffie-hellman-group(14|16|18)-sha(256|512)|diffie-hellman-group-exchange-sha256)'
     category: key-exchange
     level: L1
     family: classic
-    note: {ja: 古典的な鍵交換のみ（量子計算機で解読可能）, en: classical key exchange only (quantum-vulnerable)}
-    recommendation: {ja: OpenSSH 10系に更新し mlkem768x25519-sha256 を有効化する, en: update to OpenSSH 10.x and enable mlkem768x25519-sha256}
+    note: {ja: 古典的な鍵交換のみ（量子計算機で解読可能）, en: classical key exchange only (quantum-vulnerable), de: "nur klassischer Schlüsselaustausch (durch Quantencomputer angreifbar)"}
+    recommendation: {ja: OpenSSH 10系に更新し mlkem768x25519-sha256 を有効化する, en: update to OpenSSH 10.x and enable mlkem768x25519-sha256, de: "auf OpenSSH 10.x aktualisieren und mlkem768x25519-sha256 aktivieren"}
   - match: '(ssh-ed25519|ssh-ed448|ecdsa-sha2-nistp(256|384|521)|rsa-sha2-(256|512)|sk-.*)(-cert-v01@openssh\.com)?'
     category: host-key
     level: L1
     family: classic
-    note: {ja: 古典的なホスト鍵署名, en: classical host-key signature}
+    note: {ja: 古典的なホスト鍵署名, en: classical host-key signature, de: "klassische Host-Key-Signatur"}
   - match: '(RSA-\d+|ECDSA-.*|Ed25519|Ed448)'
     category: certificate
     level: L1
     family: classic
-    note: {ja: 古典的な公開鍵, en: classical public key}
-    recommendation: {ja: ML-DSA証明書（または複合証明書）への移行を計画する, en: plan migration to ML-DSA (or composite) certificates}
+    note: {ja: 古典的な公開鍵, en: classical public key, de: "klassischer öffentlicher Schlüssel"}
+    recommendation: {ja: ML-DSA証明書（または複合証明書）への移行を計画する, en: plan migration to ML-DSA (or composite) certificates, de: "Umstieg auf ML-DSA-Zertifikate (oder zusammengesetzte Zertifikate) planen"}
   - match: '(sha(256|384|512)WithRSAEncryption|rsassa-pss|ecdsa-with-SHA(256|384|512))'
     category: signature
     level: L1
     family: classic
-    note: {ja: 古典的な署名, en: classical signature}
+    note: {ja: 古典的な署名, en: classical signature, de: "klassische Signatur"}
 
   # ---------------------------------------------------------------- symmetric (inventory only)
   - match: '.*'

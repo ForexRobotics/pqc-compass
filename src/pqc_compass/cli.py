@@ -132,14 +132,17 @@ def _workers(value: str) -> int:
         raise argparse.ArgumentTypeError(f"must be between 1 and {MAX_WORKERS}")
     return n
 
+LANGS = ("en", "ja", "de")
+
 
 def detect_lang(environ=None) -> str:
-    """Japanese when the locale says so, English otherwise (POSIX precedence)."""
+    """Japanese or German when the locale says so, English otherwise (POSIX precedence)."""
     env = os.environ if environ is None else environ
     for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
         value = env.get(var)
         if value:
-            return "ja" if value.lower().startswith("ja") else "en"
+            code = value.lower()[:2]
+            return code if code in LANGS else "en"
     return "en"
 
 
@@ -193,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("-f", "--format", choices=["md", "json", "cbom"], default="md")
     common.add_argument("-o", "--output", help="write to file instead of stdout")
-    common.add_argument("--lang", choices=["auto", "ja", "en"], default="auto",
+    common.add_argument("--lang", choices=["auto", *LANGS], default="auto",
                         help="report language (default: from LC_ALL / LC_MESSAGES / LANG, else English)")
     common.add_argument("--rules", help="custom rules YAML (default: bundled rules)")
     common.add_argument("--fail-on", choices=["L0", "L1", "L2"],

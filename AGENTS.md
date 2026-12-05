@@ -106,7 +106,7 @@ or a configuration manager. It never changes anything.
   to say (steps, effort, risk) and the distro releases verified in CI. Only
   name an upgrade target whose OpenSSL/OpenSSH you have seen on that distro's
   own packages.
-- `src/pqc_compass/output/`: JSON, CycloneDX 1.6 CBOM, Markdown (en/ja), plan.
+- `src/pqc_compass/output/`: JSON, CycloneDX 1.6 CBOM, Markdown (en/ja/de), plan.
 - `src/pqc_compass/cli.py`: `scan`, `local`, `files`.
 - `tests/servers/tls/main.go`: a Go TLS test server (hybrid / classic /
   TLS 1.2-only) used by `ci/integration.sh`. `ci/integration-mail.sh` runs stock
