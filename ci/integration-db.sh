@@ -27,7 +27,7 @@ if [ -n "${CI:-}" ]; then
     # (this script starts them itself).
     printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d
     apt-get update -q >/dev/null
-    if ! apt-get install -y -q postgresql redis-server ssl-cert openssl \
+    if ! apt-get install -y -q postgresql redis-server mosquitto ssl-cert openssl \
             python3 python3-venv procps iproute2 >"$WORK/apt.log" 2>&1; then
         tail -40 "$WORK/apt.log"
         exit 1
@@ -81,6 +81,16 @@ redis-server --port 0 --tls-port 6380 --tls-cert-file "$WORK/redis.crt" \
     --tls-key-file "$WORK/redis.key" --tls-auth-clients no \
     --daemonize yes --save "" >/dev/null 2>&1 || echo "fact: redis TLS instance did not start (built without TLS?)"
 
+echo "== Mosquitto"
+echo "fact: $(mosquitto -h 2>&1 | head -1)"
+# a TLS listener with a throwaway certificate, in the distro's own conf.d
+openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost -days 1 \
+    -keyout /etc/mosquitto/certs/pqc-test.key -out /etc/mosquitto/certs/pqc-test.crt >/dev/null 2>&1
+chown mosquitto /etc/mosquitto/certs/pqc-test.* 2>/dev/null || chmod 644 /etc/mosquitto/certs/pqc-test.*
+printf 'listener 8883\ncertfile /etc/mosquitto/certs/pqc-test.crt\nkeyfile /etc/mosquitto/certs/pqc-test.key\n' \
+    > /etc/mosquitto/conf.d/pqc-test.conf
+mosquitto -c /etc/mosquitto/mosquitto.conf -d || echo "fact: mosquitto did not start"
+
 for i in $(seq 1 30); do
     ss -ltn 2>/dev/null | grep -q ":5432 " && { [ -e "$WORK/no-mysql" ] || ss -ltn | grep -q ":3306 "; } && break
     sleep 2
@@ -93,7 +103,7 @@ PC="$WORK/venv/bin/pqc-compass"
 
 echo "== scan"
 "$PC" scan -q --delay 0 -f json -o "$WORK/scan.json" \
-    postgres://127.0.0.1 mysql://127.0.0.1 rediss://127.0.0.1:6380 || true
+    postgres://127.0.0.1 mysql://127.0.0.1 rediss://127.0.0.1:6380 mqtts://127.0.0.1:8883 || true
 "$PC" local -q -f json -o "$WORK/local.json" || true
 "$PC" plan -q --local postgres://127.0.0.1 mysql://127.0.0.1 --lang en -o "$WORK/plan.md" || true
 
@@ -127,6 +137,15 @@ if not skip_mysql:
           "MySQL/MariaDB: TLS handshake observed, or the server says it has no TLS")
 if my_err:
     print("fact: MySQL/MariaDB ships with TLS off here")
+# Mosquitto sets no groups: it must negotiate OpenSSL's default, and `local`
+# must infer that same default for the TLS listener.
+ossl = next((f["algorithm"] for f in local["findings"] if f["algorithm"].startswith("OpenSSL-")), "")
+want = "X25519MLKEM768" if tuple(int(x) for x in ossl[8:].split(".")[:2]) >= (3, 5) else "x25519"
+check(neg.get("mqtts://127.0.0.1:8883") == want, f"Mosquitto negotiates OpenSSL's default group ({want})")
+check(sorted(vers.get("mqtts://127.0.0.1:8883", [])) == ["TLS1.2", "TLS1.3"], "Mosquitto: TLS 1.2 and 1.3 by default")
+inferred = [f["algorithm"] for f in local["findings"] if f["protocol"] == "mosquitto"
+            and f["category"] == "key-exchange" and f["target"].endswith("#listener-8883")]
+check(inferred == [want], f"local infers {want} for the Mosquitto listener (got {inferred})")
 services = {f["protocol"] for f in local["findings"]}
 print(f"fact: local services {sorted(services)}")
 sys.exit(0 if all(ok) else 1)

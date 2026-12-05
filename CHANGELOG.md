@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **MQTT (#18).** `scan mqtts://` (8883). New `mosquitto` plugin: one target
+  per listener (`file://…/site.conf#listener-8883`); a listener without
+  `certfile`/`psk_hint` is `plaintext`; `tls_version` is read as a minimum; a
+  loopback listener (or no listener at all, Mosquitto 2.x) is `local-only`.
+  Checked in `integration-db` on all five distros: Mosquitto offers TLS 1.2 and
+  1.3 by default and negotiates OpenSSL's default group, and `local` infers that
+  same group. `plan` has Mosquitto variants of "Turn TLS on" and "Disable TLS
+  1.0 and 1.1".
 - **German reports.** `--lang de` (or a `de_*` locale with `--lang auto`) writes
   the scan report and `plan` in German. Every rule note, recommendation and plan
   step in `default.yaml` / `actions.yaml` now has `de` beside `ja` and `en`; a

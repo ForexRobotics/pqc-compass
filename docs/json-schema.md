@@ -30,7 +30,7 @@ Current version: **1**
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `target` | string | `tls://host:port`, `ssh://host:port`, mail (`smtp://`, `submission://`, `smtps://`, `imap://`, `imaps://`, `pop3://`, `pop3s://`), databases (`postgres://`, `mysql://`, `mariadb://`, `rediss://`), `file:///path`, `host://localhost` |
+| `target` | string | `tls://host:port`, `ssh://host:port`, mail (`smtp://`, `submission://`, `smtps://`, `imap://`, `imaps://`, `pop3://`, `pop3s://`), databases (`postgres://`, `mysql://`, `mariadb://`, `rediss://`), `mqtts://`, `file:///path` (a Mosquitto listener is `file:///path#listener-<port>`), `host://localhost` |
 | `protocol` | string | `tls` (any TLS endpoint, mail included), `ssh`, a service plugin's name (`sshd`, `nginx`, `apache`, `haproxy`, `openssl`, `postfix`, `dovecot`, `postgresql`, `mysql`, `mariadb`, `redis`, `valkey`, ...), `file`, `host` |
 | `category` | string | `key-exchange`, `certificate`, `signature`, `host-key`, `protocol-version`, `cipher`, `library`, `note` |
 | `algorithm` | string | canonical name, e.g. `X25519MLKEM768`, `ECDSA-secp256r1`, `OpenSSL-3.0.13` |

@@ -90,7 +90,7 @@ or a configuration manager. It never changes anything.
 - `src/pqc_compass/probes/certs.py`: X.509 description (key type and size,
   signature algorithm, PQ OIDs) and certificate file scanning.
 - `src/pqc_compass/plugins/`: one module per service (`sshd`, `nginx`, `apache`,
-  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, ...), each defining `PLUGIN = Plugin(...)` and found
+  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, `mosquitto`, ...), each defining `PLUGIN = Plugin(...)` and found
   automatically. `plugins/base.py` has the `Plugin` fields and shared helpers
   (TLS directive parser, include tracing). Default paths cover Ubuntu/Debian,
   Alpine and RHEL.
@@ -110,7 +110,8 @@ or a configuration manager. It never changes anything.
 - `tests/servers/tls/main.go`: a Go TLS test server (hybrid / classic /
   TLS 1.2-only) used by `ci/integration.sh`. `ci/integration-mail.sh` runs stock
   Postfix and Dovecot and re-checks the facts the mail advice rests on;
-  `ci/integration-db.sh` does the same for PostgreSQL, MySQL/MariaDB and Redis.
+  `ci/integration-db.sh` does the same for PostgreSQL, MySQL/MariaDB, Redis and
+  Mosquitto.
 
 ## Your workflow
 

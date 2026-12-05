@@ -117,6 +117,16 @@ actions:
           In {where}, set `MinProtocol = TLSv1.2`. Every program that reads this file is affected, so check who uses it first.
         de: |
           Setzen Sie in {where} `MinProtocol = TLSv1.2`. Das betrifft jedes Programm, das diese Datei liest; prüfen Sie also zuerst, wer sie verwendet.
+      mosquitto:
+        ja: |
+          {where} のリスナーを `tls_version tlsv1.2` にします（最低バージョンの指定です。TLS 1.3 も使えます）。
+          反映：`sudo systemctl restart mosquitto`
+        en: |
+          For the listener in {where}, set `tls_version tlsv1.2` (a minimum; TLS 1.3 stays available).
+          Apply: `sudo systemctl restart mosquitto`
+        de: |
+          Setzen Sie für den Listener in {where} `tls_version tlsv1.2` (eine Mindestversion; TLS 1.3 bleibt verfügbar).
+          Übernehmen: `sudo systemctl restart mosquitto`
       generic:
         ja: "{where} のTLS設定で、TLS 1.0/1.1 を無効にします（最小バージョンを TLS 1.2 に）。"
         en: "In the TLS configuration of {where}, disable TLS 1.0/1.1 (minimum version TLS 1.2)."
@@ -194,6 +204,28 @@ actions:
           In {where}, set `tls-port 6379` (and `port 0`), `tls-cert-file`, `tls-key-file` and `tls-ca-cert-file`. Clients must switch to TLS (`rediss://`) too.
         de: |
           Setzen Sie in {where} `tls-port 6379` (und `port 0`), `tls-cert-file`, `tls-key-file` und `tls-ca-cert-file`. Auch die Clients müssen auf TLS (`rediss://`) umgestellt werden.
+      mosquitto:
+        ja: |
+          {where} のリスナーで TLS を使うようにします。MQTT over TLS の標準ポートは 8883 です。
+          `listener 8883`
+          `certfile /etc/mosquitto/certs/server.crt`
+          `keyfile /etc/mosquitto/certs/server.key`
+          平文の 1883 番は、ループバックだけにする（`listener 1883 127.0.0.1`）か消します。機器側も `mqtts://` に切り替えが必要です。
+          反映：`sudo systemctl restart mosquitto`
+        en: |
+          Give the listener in {where} TLS. The standard port for MQTT over TLS is 8883:
+          `listener 8883`
+          `certfile /etc/mosquitto/certs/server.crt`
+          `keyfile /etc/mosquitto/certs/server.key`
+          Limit plain port 1883 to loopback (`listener 1883 127.0.0.1`) or remove it. Devices must switch to `mqtts://` too.
+          Apply: `sudo systemctl restart mosquitto`
+        de: |
+          Geben Sie dem Listener in {where} TLS. Der Standardport für MQTT über TLS ist 8883:
+          `listener 8883`
+          `certfile /etc/mosquitto/certs/server.crt`
+          `keyfile /etc/mosquitto/certs/server.key`
+          Beschränken Sie den unverschlüsselten Port 1883 auf Loopback (`listener 1883 127.0.0.1`) oder entfernen Sie ihn. Auch die Geräte müssen auf `mqtts://` umgestellt werden.
+          Übernehmen: `sudo systemctl restart mosquitto`
       generic:
         ja: "{where} で TLS を有効にします。"
         en: "Turn TLS on for {where}."

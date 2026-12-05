@@ -35,9 +35,11 @@ SCHEMES: dict[str, tuple[int, str | None]] = {
     "postgres": (5432, "postgres"), "postgresql": (5432, "postgres"),
     "mysql": (3306, "mysql"), "mariadb": (3306, "mysql"),
     "rediss": (6379, None),
+    "mqtts": (8883, None),
 }
 _SCHEME_BY_PORT = {25: "smtp", 587: "submission", 465: "smtps", 143: "imap", 993: "imaps",
-                   110: "pop3", 995: "pop3s", 5432: "postgres", 3306: "mysql"}
+                   110: "pop3", 995: "pop3s", 5432: "postgres", 3306: "mysql",
+                   8883: "mqtts"}
 
 
 def parse_target(spec: str) -> tuple[str, str, int]:
