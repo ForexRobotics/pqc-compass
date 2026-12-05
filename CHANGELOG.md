@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Mail (#5, #6).** `scan` speaks STARTTLS for `smtp://` (25), `submission://`
   (587), `imap://` (143) and `pop3://` (110), and implicit TLS for `smtps://`,
