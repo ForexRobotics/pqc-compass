@@ -38,7 +38,11 @@ pqc-compass scan -T targets.txt -f cbom -o cbom.json
 # メール：25/587/143/110 は STARTTLS、465/993/995 は最初からTLS（ポート番号で自動判定）
 pqc-compass scan smtp://mx.example.com imap://mail.example.com mail.example.com:995
 
-# このホストの設定（sshd / nginx / Apache / HAProxy / Postfix / Dovecot / OpenSSL）と、OpenSSL・OpenSSHのバージョン
+# データベース：PostgreSQL（SSLRequest、5432）、MySQL/MariaDB（SSL要求、3306）、Redis/ValkeyのTLS
+pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://cache.example.com:6379
+
+# このホストの設定（sshd / nginx / Apache / HAProxy / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
+# Redis / Valkey / OpenSSL）と、OpenSSL・OpenSSHのバージョン
 pqc-compass local
 pqc-compass local --root /mnt/image   # マウントしたディスクイメージやコンテナのルートを調べる
 

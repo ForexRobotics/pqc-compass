@@ -30,11 +30,11 @@ Current version: **1**
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `target` | string | `tls://host:port`, `ssh://host:port`, mail (`smtp://`, `submission://`, `smtps://`, `imap://`, `imaps://`, `pop3://`, `pop3s://`), `file:///path`, `host://localhost` |
-| `protocol` | string | `tls` (any TLS endpoint, mail included), `ssh`, a service plugin's name (`sshd`, `nginx`, `apache`, `haproxy`, `openssl`, `postfix`, `dovecot`, ...), `file`, `host` |
+| `target` | string | `tls://host:port`, `ssh://host:port`, mail (`smtp://`, `submission://`, `smtps://`, `imap://`, `imaps://`, `pop3://`, `pop3s://`), databases (`postgres://`, `mysql://`, `mariadb://`, `rediss://`), `file:///path`, `host://localhost` |
+| `protocol` | string | `tls` (any TLS endpoint, mail included), `ssh`, a service plugin's name (`sshd`, `nginx`, `apache`, `haproxy`, `openssl`, `postfix`, `dovecot`, `postgresql`, `mysql`, `mariadb`, `redis`, `valkey`, ...), `file`, `host` |
 | `category` | string | `key-exchange`, `certificate`, `signature`, `host-key`, `protocol-version`, `cipher`, `library`, `note` |
 | `algorithm` | string | canonical name, e.g. `X25519MLKEM768`, `ECDSA-secp256r1`, `OpenSSL-3.0.13` |
-| `role` | string | `negotiated`, `in-use`, `chain`, `configured`, `default`, `overridden`, `unused`, `installed`, `supported` |
+| `role` | string | `negotiated`, `in-use`, `chain`, `configured`, `default`, `overridden`, `unused`, `local-only` (the service listens on loopback only), `installed`, `supported` |
 | `level` | string | `L0`, `L1`, `L2`, `L3` or `INFO` |
 | `family` | string | `classic`, `lattice`, `hybrid-lattice`, `hash`, `code`, `hybrid-code`, `symmetric`, `protocol`, `unknown` |
 | `score` | number | priority, higher first; comparable within one run |

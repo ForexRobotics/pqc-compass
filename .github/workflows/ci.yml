@@ -127,3 +127,22 @@ jobs:
 
       - name: Live mail integration test
         run: sudo --preserve-env=CI ci/integration-mail.sh "$GITHUB_WORKSPACE"
+
+  # The distros' own PostgreSQL, MySQL/MariaDB and Redis, in containers: the
+  # database probes and plugins, and the defaults the database advice rests on.
+  integration-db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:12", "debian:13"]
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Live database integration test
+        run: ci/integration-db.sh "$GITHUB_WORKSPACE"
+

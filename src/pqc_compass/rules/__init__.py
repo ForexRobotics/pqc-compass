@@ -91,6 +91,10 @@ class RuleSet:
         return out
 
 
+# Roles that are recorded but not offered to anyone on the network.
+_NOT_EXPOSED = ("overridden", "unused", "local-only")
+
+
 def posture(findings: list[Finding]) -> dict[str, dict]:
     """Per-target summary: the level a modern client actually gets."""
     by_target: dict[str, list[Finding]] = {}
@@ -116,7 +120,7 @@ def posture(findings: list[Finding]) -> dict[str, dict]:
         if not auth:  # SSH: host keys are only "supported"; take the best one offered
             hk = [f.level for f in fs if f.observation.category == "host-key"]
             auth = [max(hk)] if hk else []
-        weak = [f for f in fs if f.level == "L0" and f.observation.role not in ("overridden", "unused")]
+        weak = [f for f in fs if f.level == "L0" and f.observation.role not in _NOT_EXPOSED]
         summary[target] = {
             "key_exchange": worst_level(kex),
             "authentication": worst_level(auth),

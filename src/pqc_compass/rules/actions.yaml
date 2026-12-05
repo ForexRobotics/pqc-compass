@@ -132,6 +132,25 @@ actions:
         en: |
           In `/etc/dovecot/conf.d/10-ssl.conf`, set `ssl = required` (or `yes`) and `ssl_cert` / `ssl_key`.
           Apply: `sudo doveadm reload`
+      postgresql:
+        ja: |
+          {where} で `ssl = on` にし、`ssl_cert_file` / `ssl_key_file` を指定します。クライアントにも TLS を必須にするなら、`pg_hba.conf` の `host` 行を `hostssl` に変えます。
+          反映：`sudo systemctl reload postgresql`
+        en: |
+          In {where}, set `ssl = on` with `ssl_cert_file` / `ssl_key_file`. To require TLS from clients too, change `host` lines in `pg_hba.conf` to `hostssl`.
+          Apply: `sudo systemctl reload postgresql`
+      mariadb:
+        ja: |
+          MariaDB の設定（`[mariadbd]` セクション）に `ssl_cert` と `ssl_key` を指定します。すべてのクライアントが TLS に対応しているなら `require_secure_transport = ON` も設定します。
+          反映：`sudo systemctl restart mariadb`
+        en: |
+          In MariaDB's option file (`[mariadbd]` section), set `ssl_cert` and `ssl_key`; add `require_secure_transport = ON` once every client speaks TLS.
+          Apply: `sudo systemctl restart mariadb`
+      redis:
+        ja: |
+          {where} で `tls-port 6379`（と `port 0`）、`tls-cert-file`、`tls-key-file`、`tls-ca-cert-file` を指定します。クライアント側も TLS 接続（`rediss://`）に変える必要があります。
+        en: |
+          In {where}, set `tls-port 6379` (and `port 0`), `tls-cert-file`, `tls-key-file` and `tls-ca-cert-file`. Clients must switch to TLS (`rediss://`) too.
       generic:
         ja: "{where} で TLS を有効にします。"
         en: "Turn TLS on for {where}."
@@ -309,6 +328,82 @@ actions:
     verify:
       ja: "`pqc-compass scan {scan_targets}` で SMTP の X25519MLKEM768 が negotiated になること"
       en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 negotiated on SMTP"
+
+  postgresql-pq-groups:
+    effort: low
+    risk: low
+    title:
+      ja: "PostgreSQL の鍵交換に X25519MLKEM768 を加える"
+      en: "Add X25519MLKEM768 to PostgreSQL"
+    why:
+      ja: "PostgreSQL は OpenSSL の標準ではなく自分の設定（ssl_groups、標準は X25519:prime256v1）で鍵交換の方式を決めるため、OpenSSL 3.5 でも古典暗号のままです。PostgreSQL 18 で ssl_groups の先頭に X25519MLKEM768 を加えると、X25519MLKEM768 が使われることを PQC Compass のCI（Ubuntu 26.04、OpenSSL 3.5.5）で確認しています。"
+      en: "PostgreSQL picks key-exchange groups from its own setting (ssl_groups, default X25519:prime256v1), not OpenSSL's default, so it stays classical even on OpenSSL 3.5. On PostgreSQL 18, X25519MLKEM768 first in ssl_groups is negotiated; PQC Compass's CI checks this (Ubuntu 26.04, OpenSSL 3.5.5)."
+    variants:
+      generic:
+        ja: |
+          {prefix}{where} に設定します（OpenSSL 3.5 以上が必要）。
+          `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`
+          反映：`sudo systemctl reload postgresql`
+        en: |
+          {prefix}In {where} (needs OpenSSL 3.5 or later):
+          `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`
+          Apply: `sudo systemctl reload postgresql`
+    after_upgrade:
+      ja: "OpenSSL 3.5 になってから行ってください。"
+      en: "Do this once OpenSSL is 3.5 or later."
+    verify:
+      ja: "`pqc-compass scan {scan_targets}` で X25519MLKEM768 が negotiated になること"
+      en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 as negotiated"
+
+  postgresql-upgrade-18:
+    effort: high
+    risk: medium
+    title:
+      ja: "PostgreSQL を 18 以上に上げて ML-KEM を使えるようにする"
+      en: "Upgrade PostgreSQL to 18 or later for ML-KEM"
+    why:
+      ja: "PostgreSQL 17 以前は鍵交換に古典暗号の曲線を1つしか指定できません（ssl_ecdh_curve、標準は prime256v1）。PQC Compass のCIでは、PostgreSQL 15 と 17 は OpenSSL 3.5 でも X25519MLKEM768 を受け付けませんでした。PostgreSQL 18 から複数の方式を指定できる ssl_groups が使えます。"
+      en: "PostgreSQL 17 and earlier take a single classical curve for key exchange (ssl_ecdh_curve, default prime256v1). In PQC Compass's CI, PostgreSQL 15 and 17 rejected X25519MLKEM768 even with OpenSSL 3.5. PostgreSQL 18 adds ssl_groups, which takes a list."
+    variants:
+      generic:
+        ja: |
+          1. バックアップを取り、検証用の環境で先に試します。
+          2. PostgreSQL 18 を入れ、データを移します（Debian/Ubuntu なら `pg_upgradecluster`、それ以外は `pg_upgrade` か `pg_dump` / `pg_restore`）。Ubuntu 26.04 には PostgreSQL 18 が含まれます。
+          3. `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` を設定します（OpenSSL 3.5 以上が必要）。
+          それまでの間は、PostgreSQL を信頼できないネットワークに出さないこと（`listen_addresses` を絞る、閉じたネットワークや PQ 対応の VPN の内側に置く）で、通信を記録されにくくできます。
+        en: |
+          1. Take a backup and try it on a staging system first.
+          2. Install PostgreSQL 18 and move the data (`pg_upgradecluster` on Debian/Ubuntu, otherwise `pg_upgrade` or `pg_dump` / `pg_restore`). Ubuntu 26.04 ships PostgreSQL 18.
+          3. Set `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (needs OpenSSL 3.5 or later).
+          Until then, keep PostgreSQL off untrusted networks (narrow `listen_addresses`, or keep it behind a private network or a PQ-capable VPN) so its traffic is harder to record.
+    verify:
+      ja: "`pqc-compass scan {scan_targets}` で X25519MLKEM768 が negotiated になること"
+      en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 as negotiated"
+
+  mysql-classical-groups:
+    effort: high
+    risk: medium
+    title:
+      ja: "MySQL の通信を量子計算機から守る方法を決める"
+      en: "Decide how to protect MySQL traffic"
+    why:
+      ja: "MySQL 8.0 と 8.4 は、OpenSSL 3.5 でも鍵交換に P-256 / P-384 / P-521 しか使いません（PQC Compass のCI、Ubuntu 26.04 の MySQL 8.4.13 で確認）。これを変える設定は見つかっていません。"
+      en: "MySQL 8.0 and 8.4 use only P-256 / P-384 / P-521 for key exchange, even with OpenSSL 3.5 (seen in PQC Compass's CI with MySQL 8.4.13 on Ubuntu 26.04). We have not found a setting that changes this."
+    variants:
+      generic:
+        ja: |
+          次のどれかを選びます。
+          1. 信頼できないネットワークに出さない：`bind_address` をループバックか閉じたネットワークに限り、外からの接続は PQ 対応の VPN や SSH トンネルを経由させる。
+          2. MariaDB に移る：MariaDB は OpenSSL の標準に従い、MariaDB 11.8 と OpenSSL 3.5 では X25519MLKEM768 が使われました（PQC Compass のCI、Debian 13）。
+          3. PQ 対応の TLS プロキシを前に置き、MySQL へはローカルで接続する。
+        en: |
+          Pick one:
+          1. Keep it off untrusted networks: limit `bind_address` to loopback or a private network, and route remote clients through a PQ-capable VPN or SSH tunnel.
+          2. Move to MariaDB, which follows OpenSSL's defaults: MariaDB 11.8 with OpenSSL 3.5 negotiated X25519MLKEM768 (PQC Compass's CI, Debian 13).
+          3. Put a PQ-capable TLS proxy in front and connect to MySQL locally.
+    verify:
+      ja: "`pqc-compass plan` でこの項目が消えること（ループバック限定にした場合など）"
+      en: "`pqc-compass plan` no longer lists this (for example once it listens on loopback only)"
 
   remote-tls-pq:
     effort: medium
