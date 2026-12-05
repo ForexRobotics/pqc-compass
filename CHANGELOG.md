@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **Databases (#10, #11, #12).** `scan` speaks PostgreSQL's `SSLRequest`
   (`postgres://`, 5432) and the MySQL/MariaDB SSL request (`mysql://`,
