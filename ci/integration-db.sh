@@ -36,7 +36,12 @@ if [ -n "${CI:-}" ]; then
     # facts there come from a full VM instead. Carry on without it.
     if ! apt-get install -y -q default-mysql-server >"$WORK/apt-mysql.log" 2>&1; then
         echo "fact: default-mysql-server could not be set up in this container; MySQL checks skipped"
-        dpkg --remove --force-remove-reinstreq mysql-server-8.0 default-mysql-server >/dev/null 2>&1 || true
+        # purge the half-installed packages too: a leftover mysqld binary plus
+        # option files would rightly look like an installed MySQL to `local`
+        dpkg --purge --force-remove-reinstreq default-mysql-server mysql-server \
+            mysql-server-8.0 mysql-server-core-8.0 mysql-common >/dev/null 2>&1 || true
+        rm -rf /etc/mysql
+        command -v mysqld >/dev/null && echo "fact: mysqld still present after purge"
         touch "$WORK/no-mysql"
     fi
 fi
