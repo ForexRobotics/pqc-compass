@@ -32,9 +32,12 @@ SCHEMES: dict[str, tuple[int, str | None]] = {
     "smtp": (25, "smtp"), "submission": (587, "smtp"), "smtps": (465, None),
     "imap": (143, "imap"), "imaps": (993, None),
     "pop3": (110, "pop3"), "pop3s": (995, None),
+    "postgres": (5432, "postgres"), "postgresql": (5432, "postgres"),
+    "mysql": (3306, "mysql"), "mariadb": (3306, "mysql"),
+    "rediss": (6379, None),
 }
 _SCHEME_BY_PORT = {25: "smtp", 587: "submission", 465: "smtps", 143: "imap", 993: "imaps",
-                   110: "pop3", 995: "pop3s"}
+                   110: "pop3", 995: "pop3s", 5432: "postgres", 3306: "mysql"}
 
 
 def parse_target(spec: str) -> tuple[str, str, int]:
@@ -43,7 +46,8 @@ def parse_target(spec: str) -> tuple[str, str, int]:
     Accepts host, host:port, [v6]:port and scheme://host[:port] with scheme
     tls (https), ssh, smtp, submission, smtps, imap, imaps, pop3, pop3s.
     Without a scheme, the port decides: 22 SSH, 25/587/143/110 STARTTLS,
-    465/993/995 mail over TLS, anything else TLS.
+    465/993/995 mail over TLS, 5432 PostgreSQL, 3306 MySQL/MariaDB, anything
+    else TLS. rediss:// is Redis/Valkey over TLS.
     """
     scheme = None
     if "://" in spec:
