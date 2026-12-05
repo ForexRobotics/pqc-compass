@@ -231,3 +231,15 @@ def test_exposed_plaintext_database():
     o = [obs(PG.format(v=17), "postgresql", "protocol-version", "plaintext", "default", version=17)]
     a = next(a for a in plan(o) if a.id == "enable-tls")
     assert "hostssl" in a.steps
+
+
+def test_mysql_tls_kex_and_version(tmp_path: Path, monkeypatch):
+    cnf = _write(tmp_path, "/etc/mysql/my.cnf",
+                 "[mysqld]\nbind-address = 0.0.0.0\ntls_kex = X25519MLKEM768:secp256r1\n")
+    obs = mysql.parse([cnf]).observations
+    kex = [(o.algorithm, o.role) for o in obs if o.category == "key-exchange"]
+    assert kex == [("X25519MLKEM768", "configured"), ("secp256r1", "configured")]
+    monkeypatch.setattr(mysql, "run_tool", lambda cmd, timeout=5.0: "/usr/sbin/mysqld  Ver 26.7.0 for Linux")
+    assert mysql.server_version("/usr/sbin/mysqld") == (26, 7) >= mysql.PQ_FROM
+    monkeypatch.setattr(mysql, "run_tool", lambda cmd, timeout=5.0: "mysqld  Ver 8.4.13 for Linux on x86_64")
+    assert mysql.server_version("mysqld") < mysql.PQ_FROM

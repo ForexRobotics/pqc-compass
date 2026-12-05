@@ -45,12 +45,13 @@ pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://
 pqc-compass scan mqtts://broker.example.com
 
 # このホストの設定（sshd / nginx / Apache / HAProxy / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
-# Redis / Valkey / Mosquitto / OpenSSL）と、OpenSSL・OpenSSHのバージョン
+# Redis / Valkey / Mosquitto / OpenVPN / strongSwan / WireGuard / OpenSSL）と、OpenSSL・OpenSSHのバージョン
 pqc-compass local
 pqc-compass local --root /mnt/image   # マウントしたディスクイメージやコンテナのルートを調べる
 
-# 証明書ファイル
+# 証明書ファイル：PEM/DERに加えて、Javaのキーストア（JKS、JCEKS）とPKCS#12（.p12/.pfx）
 pqc-compass files /etc/letsencrypt/live
+PQC_COMPASS_KEYSTORE_PASSWORD=changeit pqc-compass files /opt/tomcat/conf/keystore.p12
 
 # CIのゲートにする：L1以下が使われていたら終了コード2
 pqc-compass scan example.com --fail-on L1
@@ -75,7 +76,7 @@ ML-KEM が使われなくなるため、その整理はOSのアップグレー�
 （`rules/actions.yaml`）。
 
 主なオプション：`-f md|json|cbom`、`--lang auto|ja|en|de`（日本語・英語・ドイツ語。既定はOSの言語設定に従う）、`--exposure internet`、`--data-lifetime long`、
-`--replaceability hard`（優先度スコアに重みをかける）、`--delay`（走査の間隔、既定0.2秒）。
+`--replaceability hard`（優先度スコアに重みをかける）、`--delay`（走査の間隔、既定0.2秒）、`-j/--workers N`（同時に調べるホスト数。既定4、最大16。1つのホストには常に1つずつ順に送る）。
 
 ## しくみ
 

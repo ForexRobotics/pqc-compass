@@ -10,6 +10,40 @@
   1.3 by default and negotiates OpenSSL's default group, and `local` infers that
   same group. `plan` has Mosquitto variants of "Turn TLS on" and "Disable TLS
   1.0 and 1.1".
+- **MySQL 26.7.** MySQL 26.7 added PQ key exchange (`tls_kex`, `force_pqc`;
+  with OpenSSL 3.5+ PQ groups are preferred by default, per the MySQL 26.7
+  Reference Manual). The `mysql` plugin now reads `tls_kex` when it is set, and
+  for MySQL 26.7+ without it uses OpenSSL's defaults instead of the fixed
+  P-256/P-384/P-521 that 8.0/8.4 use. The "Decide how to protect MySQL traffic"
+  action lists moving to 26.7+ as a fourth option (not yet checked in CI).
+- **VPN (#13).** New `local` plugins:
+  - `wireguard`: one finding per `[Peer]`. Curve25519 alone is L1; a peer with a
+    `PresharedKey` is L3 (wg(8): a symmetric key mixed in "for post-quantum
+    resistance"). Only the names of settings are read; no key value is kept.
+  - `strongswan`: IKEv2 key exchange from `proposals` / `esp_proposals`
+    (swanctl.conf) and `ike=` / `esp=` (ipsec.conf). `x25519-ke1_mlkem768`
+    (strongSwan 6.0, RFC 9370) is `x25519+mlkem768`, L2; `ppk_required`
+    (RFC 8784) adds `+ppk`, L3; MODP 768/1024/1536 and the subgroup groups are
+    L0 (RFC 8247 section 2.4). `secrets { }` is never read.
+  - `openvpn`: `tls-groups` / `ecdh-curve`, `tls-version-min`, `cert`; OpenSSL's
+    default groups when none are set.
+- `plan`: "Add a PresharedKey to WireGuard peers", "Add ML-KEM to IPsec key
+  exchange (strongSwan)", and OpenVPN variants of "Add X25519MLKEM768" and
+  "Disable TLS 1.0 and 1.1".
+- Rules can be limited to one protocol (`protocol:`), so WireGuard and
+  strongSwan get their own advice for x25519.
+- **Java keystores and PKCS#12 (#15).** `files` (and certificates named in
+  configs) now read JKS, JCEKS and PKCS#12 (`.p12`, `.pfx`, `.jks`, `.keystore`,
+  ...). Only certificates are taken: JKS key entries and PKCS#12 key bags are
+  skipped without being decrypted or decoded. Encrypted PKCS#12 certificates
+  (PBES2/AES, 3DES, and the 40-bit RC2 of OpenSSL before 3.0) are decrypted with
+  the password from `PQC_COMPASS_KEYSTORE_PASSWORD`, never a command-line
+  option; a store that cannot be opened is listed under errors.
+- **Parallel scanning (#8).** `scan` and `plan` take `-j/--workers N` (default 4,
+  max 16): different hosts are probed at the same time, while the targets of one
+  host still run one after another with `--delay` between them, so no host ever
+  sees two probes at once. Results and errors keep the order of the targets.
+  `--workers 1` is the old one-by-one behaviour.
 - **German reports.** `--lang de` (or a `de_*` locale with `--lang auto`) writes
   the scan report and `plan` in German. Every rule note, recommendation and plan
   step in `default.yaml` / `actions.yaml` now has `de` beside `ja` and `en`; a
