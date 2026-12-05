@@ -229,3 +229,26 @@ def versions_from(minimum: str) -> list[str]:
     order = ["TLS1.0", "TLS1.1", "TLS1.2", "TLS1.3"]
     name = PROTO_NAMES.get(minimum.strip().lower())
     return order[order.index(name):] if name in order else []
+
+
+_LOOPBACK = {"localhost", "127.0.0.1", "::1", "[::1]", "ip6-localhost"}
+
+
+def loopback_only(addresses: list[str]) -> bool:
+    """True when a service listens on loopback addresses only (none means "unknown").
+
+    Accepts the spellings services use: "localhost", "127.0.0.1", "::1", Redis's
+    optional "-::1", and any 127.x address.
+    """
+    cleaned = [a.strip().strip("'\"").lstrip("-") for a in addresses if a.strip()]
+    if not cleaned:
+        return False
+    return all(a in _LOOPBACK or a.startswith("127.") for a in cleaned)
+
+
+def mark_local_only(result: ParseResult, why: str) -> None:
+    """Loopback-only services cannot be recorded off the network: keep the findings
+    for the inventory, but out of the posture and the plan (role "local-only")."""
+    for o in result.observations:
+        o.role = "local-only"
+        o.detail["note"] = why

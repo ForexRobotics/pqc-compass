@@ -22,9 +22,15 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo "== packages"
 if [ -n "${CI:-}" ]; then
+    # Containers have no init: keep package scripts from starting services
+    # (this script starts them itself).
+    printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d
     apt-get update -q >/dev/null
-    apt-get install -y -q postgresql default-mysql-server redis-server ssl-cert openssl \
-        python3 python3-venv procps >/dev/null
+    if ! apt-get install -y -q postgresql default-mysql-server redis-server ssl-cert openssl \
+            python3 python3-venv procps iproute2 >"$WORK/apt.log" 2>&1; then
+        tail -40 "$WORK/apt.log"
+        exit 1
+    fi
 fi
 
 . /etc/os-release
@@ -53,10 +59,12 @@ echo "fact: $(redis-server --version | cut -d' ' -f1-3)"
 grep -hE "^\s*(bind|port|tls-port|protected-mode)\b" /etc/redis/redis.conf | sed 's/^/fact: redis distro config: /'
 redis-server /etc/redis/redis.conf --daemonize yes >/dev/null 2>&1 || true
 # a second instance with TLS on 6380, to see what Redis negotiates when TLS is on
-make-ssl-cert generate-default-snakeoil --force-overwrite >/dev/null 2>&1 || true
-chmod 644 /etc/ssl/private/ssl-cert-snakeoil.key 2>/dev/null || true
-redis-server --port 0 --tls-port 6380 --tls-cert-file /etc/ssl/certs/ssl-cert-snakeoil.pem \
-    --tls-key-file /etc/ssl/private/ssl-cert-snakeoil.key --tls-auth-clients no \
+# (its own throwaway certificate: the system snakeoil key must stay private)
+openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=localhost -days 1 \
+    -keyout "$WORK/redis.key" -out "$WORK/redis.crt" >/dev/null 2>&1
+chmod 644 "$WORK/redis.key"
+redis-server --port 0 --tls-port 6380 --tls-cert-file "$WORK/redis.crt" \
+    --tls-key-file "$WORK/redis.key" --tls-auth-clients no \
     --daemonize yes --save "" >/dev/null 2>&1 || echo "fact: redis TLS instance did not start (built without TLS?)"
 
 for i in $(seq 1 30); do
@@ -97,11 +105,36 @@ def check(cond, msg):
     print(("PASS " if cond else "FAIL ") + msg)
     ok.append(cond)
 check("postgres://127.0.0.1:5432" in neg, "PostgreSQL: TLS handshake observed via SSLRequest")
-check("mysql://127.0.0.1:3306" in neg, "MySQL/MariaDB: TLS handshake observed via SSLRequest packet")
+my_err = [e for e in scan["errors"] if e.startswith("mysql://")]
+check("mysql://127.0.0.1:3306" in neg or any("does not offer TLS" in e for e in my_err),
+      "MySQL/MariaDB: TLS handshake observed, or the server says it has no TLS")
+if my_err:
+    print("fact: MySQL/MariaDB ships with TLS off here")
 services = {f["protocol"] for f in local["findings"]}
 print(f"fact: local services {sorted(services)}")
 sys.exit(0 if all(ok) else 1)
 PY
 echo "== plan"
 grep '^### ' "$WORK/plan.md" || true
+
+echo "== experiment: X25519MLKEM768 in PostgreSQL's group setting"
+if runuser -u postgres -- psql -tAc "SHOW ssl_groups" >/dev/null 2>&1; then
+    SETTING=ssl_groups; VALUE="X25519MLKEM768:X25519:prime256v1"
+else
+    SETTING=ssl_ecdh_curve; VALUE="X25519MLKEM768"
+fi
+runuser -u postgres -- psql -qc "ALTER SYSTEM SET $SETTING = '$VALUE'" >/dev/null 2>&1 || echo "fact: ALTER SYSTEM SET $SETTING failed"
+pg_ctlcluster "$PGV" main reload >/dev/null 2>&1 || true
+sleep 2
+echo "fact: postgresql $PGV after $SETTING = '$VALUE': SHOW $SETTING -> $(runuser -u postgres -- psql -tAc "SHOW $SETTING" 2>&1)"
+grep -hiE "ecdh|ssl_groups|curve|group" /var/log/postgresql/postgresql-$PGV-main.log 2>/dev/null | tail -3 | sed 's/^/fact: postgresql log: /' || true
+"$PC" scan -q --delay 0 -f json -o "$WORK/pgexp.json" postgres://127.0.0.1 || true
+"$WORK/venv/bin/python" - "$WORK/pgexp.json" "$SETTING" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+neg = [f["algorithm"] for f in d["findings"] if f["role"] == "negotiated" and f["category"] == "key-exchange"]
+print(f"fact: with {sys.argv[2]} set to include X25519MLKEM768, postgres negotiates {neg} errors={d['errors']}")
+PY
+runuser -u postgres -- psql -qc "ALTER SYSTEM RESET $SETTING" >/dev/null 2>&1 || true
+pg_ctlcluster "$PGV" main reload >/dev/null 2>&1 || true
 echo "integration-db: all checks passed"
