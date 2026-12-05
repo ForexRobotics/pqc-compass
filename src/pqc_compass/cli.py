@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         obs = []
         for p in args.paths:
-            obs += scan_cert_files(Path(p))
+            obs += scan_cert_files(Path(p), errors=errors)
 
     context = {k: v for k, v in (("exposure", args.exposure), ("data_lifetime", args.data_lifetime),
                                  ("replaceability", args.replaceability)) if v}

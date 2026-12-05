@@ -89,6 +89,11 @@ or a configuration manager. It never changes anything.
   the OpenSSH 10 client order used to work out the negotiated KEX.
 - `src/pqc_compass/probes/certs.py`: X.509 description (key type and size,
   signature algorithm, PQ OIDs) and certificate file scanning.
+- `src/pqc_compass/probes/keystores.py`: certificates from JKS/JCEKS and
+  PKCS#12. It walks the structure itself so that key entries and key bags are
+  skipped unread (hard rule 3); only the certificate part of a PKCS#12 file is
+  ever decrypted. Keep it that way: do not switch to a library call that loads
+  the private key.
 - `src/pqc_compass/plugins/`: one module per service (`sshd`, `nginx`, `apache`,
   `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, ...), each defining `PLUGIN = Plugin(...)` and found
   automatically. `plugins/base.py` has the `Plugin` fields and shared helpers
