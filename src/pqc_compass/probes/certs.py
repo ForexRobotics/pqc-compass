@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, r
 from cryptography.hazmat.primitives.serialization import Encoding
 
 from ..model import CERTIFICATE, Observation
+from .keystores import KEYSTORE_SUFFIXES, KeystoreError, keystore_certificates
 
 # Signature / key OIDs not (yet) named by every cryptography build.
 OID_NAMES = {
@@ -163,14 +164,25 @@ def _load_certs(data: bytes) -> list[bytes]:
 CERT_SUFFIXES = {".pem", ".crt", ".cer", ".der"}
 
 
-def scan_cert_files(root: Path, max_bytes: int = 1_000_000) -> list[Observation]:
+def scan_cert_files(root: Path, max_bytes: int = 1_000_000,
+                    errors: list[str] | None = None) -> list[Observation]:
+    """Certificates in PEM/DER files and in keystores (JKS, JCEKS, PKCS#12).
+    Keystores that cannot be read (encrypted, wrong password) go to `errors`."""
     obs: list[Observation] = []
-    paths = [root] if root.is_file() else [p for p in root.rglob("*") if p.suffix.lower() in CERT_SUFFIXES]
+    wanted = CERT_SUFFIXES | KEYSTORE_SUFFIXES
+    paths = [root] if root.is_file() else [p for p in root.rglob("*") if p.suffix.lower() in wanted]
     for p in sorted(paths):
         try:
             if not p.is_file() or p.stat().st_size > max_bytes:
                 continue
-            ders = _load_certs(p.read_bytes())
+            data = p.read_bytes()
+            ders = _load_certs(data)
+            if not ders and (p.suffix.lower() in KEYSTORE_SUFFIXES or root.is_file()):
+                ders = keystore_certificates(data)
+        except KeystoreError as e:
+            if errors is not None:
+                errors.append(f"file://{p}: {e}")
+            continue
         except (OSError, ValueError):
             continue
         for i, der in enumerate(ders):

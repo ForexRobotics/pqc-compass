@@ -46,8 +46,9 @@ pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://
 pqc-compass local
 pqc-compass local --root /mnt/image   # マウントしたディスクイメージやコンテナのルートを調べる
 
-# 証明書ファイル
+# 証明書ファイル：PEM/DERに加えて、Javaのキーストア（JKS、JCEKS）とPKCS#12（.p12/.pfx）
 pqc-compass files /etc/letsencrypt/live
+PQC_COMPASS_KEYSTORE_PASSWORD=changeit pqc-compass files /opt/tomcat/conf/keystore.p12
 
 # CIのゲートにする：L1以下が使われていたら終了コード2
 pqc-compass scan example.com --fail-on L1

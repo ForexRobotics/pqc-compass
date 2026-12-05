@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Java keystores and PKCS#12 (#15).** `files` (and certificates named in
+  configs) now read JKS, JCEKS and PKCS#12 (`.p12`, `.pfx`, `.jks`, `.keystore`,
+  ...). Only certificates are taken: JKS key entries and PKCS#12 key bags are
+  skipped without being decrypted or decoded. Encrypted PKCS#12 certificates
+  (PBES2/AES, 3DES, and the 40-bit RC2 of OpenSSL before 3.0) are decrypted with
+  the password from `PQC_COMPASS_KEYSTORE_PASSWORD`, never a command-line
+  option; a store that cannot be opened is listed under errors.
 - **Parallel scanning (#8).** `scan` and `plan` take `-j/--workers N` (default 4,
   max 16): different hosts are probed at the same time, while the targets of one
   host still run one after another with `--delay` between them, so no host ever

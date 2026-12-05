@@ -74,8 +74,9 @@ pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://
 pqc-compass local
 pqc-compass local --root /mnt/image      # a mounted disk image or container rootfs
 
-# certificate files
+# certificate files: PEM/DER, and Java keystores (JKS, JCEKS) and PKCS#12 (.p12/.pfx)
 pqc-compass files /etc/letsencrypt/live
+PQC_COMPASS_KEYSTORE_PASSWORD=changeit pqc-compass files /opt/tomcat/conf/keystore.p12
 
 # CI gate: exit 2 if anything at L1 or below is in use
 pqc-compass scan example.com --fail-on L1
