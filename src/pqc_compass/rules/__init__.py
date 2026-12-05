@@ -29,6 +29,8 @@ class Rule:
     note: dict = field(default_factory=dict)
     recommendation: dict = field(default_factory=dict)
     protocol: str | None = None
+    role: str | None = None
+    min_weight: float | None = None     # keeps a finding from being weighted down by its role
 
 
 class RuleSet:
@@ -42,7 +44,7 @@ class RuleSet:
         self.rules = [
             Rule(re.compile(r["match"], re.IGNORECASE), r["level"], r.get("family", "unknown"),
                  r.get("category"), r.get("note") or {}, r.get("recommendation") or {},
-                 r.get("protocol"))
+                 r.get("protocol"), r.get("role"), r.get("min_weight"))
             for r in data.get("rules", [])
         ]
 
@@ -59,6 +61,8 @@ class RuleSet:
             if r.category and r.category != obs.category:
                 continue
             if r.protocol and r.protocol != obs.protocol:
+                continue
+            if r.role and r.role != obs.role:
                 continue
             if r.pattern.fullmatch(obs.algorithm):
                 return r
@@ -84,6 +88,8 @@ class RuleSet:
             weight = self.role_weight.get(o.role, 1.0)
             if r.level == "L0" and o.role in ("supported", "offered"):
                 weight = max(weight, self.supported_l0_weight)
+            if r.min_weight is not None:
+                weight = max(weight, r.min_weight)
             cat_w = self.category_weight.get(o.category, 1.0)
             if r.level == "L0":
                 cat_w = 1.0  # classically weak is urgent whatever the category

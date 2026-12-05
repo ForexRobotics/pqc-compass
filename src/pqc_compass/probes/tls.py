@@ -258,6 +258,7 @@ class TLSReport:
     groups: dict[str, bool] = field(default_factory=dict)
     preferred_group: str | None = None
     certificate: dict | None = None
+    chain: list[dict] = field(default_factory=list)     # CA certificates the server sends
     errors: list[str] = field(default_factory=list)
 
 
@@ -303,8 +304,26 @@ def probe_tls(host: str, port: int = 443, *, timeout: float = 5.0,
         r = send_hello(host, port, rec, timeout, upgrade)
         rep.versions[vname] = r.kind == "server_hello" and r.version == VERSIONS[vname]
 
-    # 4. leaf certificate
+    # 4. certificates: the leaf, and the CA certificates the server sends with it
+    time.sleep(delay)
     rep.certificate = fetch_certificate(host, port, timeout, upgrade)
+    if rep.certificate and "chain_der" in rep.certificate:
+        ders = rep.certificate.pop("chain_der")
+    elif rep.versions.get("TLS1.2"):
+        # Python before 3.13 cannot return the chain; in TLS 1.2 the Certificate
+        # message is sent in the clear, so one more ordinary handshake reads it.
+        time.sleep(delay)
+        ders = fetch_chain_tls12(host, port, timeout, upgrade)
+    else:
+        ders = []
+        if rep.certificate and "error" not in rep.certificate:
+            rep.errors.append("certificate chain not read (TLS 1.3 only; needs Python 3.13+)")
+    from .certs import describe_certificate
+    for i, der in enumerate(ders[1:], start=1):
+        try:
+            rep.chain.append({**describe_certificate(der), "position": i})
+        except ValueError:
+            continue
     return rep
 
 
@@ -322,12 +341,71 @@ def fetch_certificate(host: str, port: int, timeout: float,
             sni = None if _is_ip(host) else host
             with ctx.wrap_socket(raw, server_hostname=sni) as s:
                 der = s.getpeercert(binary_form=True)
+                chain = _unverified_chain(s)
     except (OSError, ssl.SSLError, StartTLSError) as e:
         return {"error": str(e)}
     if not der:
         return None
     from .certs import describe_certificate
-    return describe_certificate(der)
+    out = describe_certificate(der)
+    if chain is not None:
+        out["chain_der"] = chain
+    return out
+
+
+def _unverified_chain(s: ssl.SSLSocket) -> list[bytes] | None:
+    """The certificates as the server sent them (Python 3.13+), else None."""
+    get = getattr(s, "get_unverified_chain", None)
+    if get is None:
+        return None
+    try:
+        items = get() or []
+    except (ssl.SSLError, ValueError):
+        return None
+    return [c if isinstance(c, bytes) else c.public_bytes(ssl._ssl.ENCODING_DER) for c in items]
+
+
+def fetch_chain_tls12(host: str, port: int, timeout: float,
+                      starttls: Callable[[socket.socket], None] | None = None) -> list[bytes]:
+    """The Certificate message of an ordinary TLS 1.2 handshake (sent in the clear).
+    The connection is closed right after it; nothing else is sent."""
+    rec = build_client_hello(host, version=VERSIONS["TLS1.2"],
+                             groups=[GROUPS["x25519"], GROUPS["secp256r1"], GROUPS["secp384r1"]])
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as s:
+            s.settimeout(timeout)
+            if starttls:
+                starttls(s)
+            s.sendall(rec)
+            buf = b""
+            for _ in range(64):                       # bounded: a few records at most
+                hdr = _recv_exact(s, 5)
+                payload = _recv_exact(s, struct.unpack("!H", hdr[3:5])[0])
+                if hdr[0] != 0x16:
+                    return []
+                buf += payload
+                while len(buf) >= 4:
+                    mtype, mlen = buf[0], struct.unpack("!I", b"\x00" + buf[1:4])[0]
+                    if len(buf) < 4 + mlen:
+                        break
+                    body, buf = buf[4:4 + mlen], buf[4 + mlen:]
+                    if mtype == 11:                   # Certificate
+                        return _cert_list(body)
+                    if mtype == 14:                   # ServerHelloDone without a Certificate
+                        return []
+    except (OSError, ConnectionError, StartTLSError, struct.error):
+        return []
+    return []
+
+
+def _cert_list(body: bytes) -> list[bytes]:
+    total = int.from_bytes(body[:3], "big")
+    pos, end, out = 3, min(3 + total, len(body)), []
+    while pos + 3 <= end:
+        n = int.from_bytes(body[pos:pos + 3], "big")
+        out.append(body[pos + 3:pos + 3 + n])
+        pos += 3 + n
+    return out
 
 
 def observations(rep: TLSReport) -> list[Observation]:
@@ -350,4 +428,6 @@ def observations(rep: TLSReport) -> list[Observation]:
         obs.append(Observation(t, "tls", CERTIFICATE, c["public_key"], "in-use", c))
         obs.append(Observation(t, "tls", "signature", c["signature_algorithm"], "in-use",
                                {"subject": c.get("subject")}))
+    for ca in rep.chain:
+        obs.append(Observation(t, "tls", CERTIFICATE, ca["public_key"], "chain", ca))
     return obs

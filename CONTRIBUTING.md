@@ -18,6 +18,8 @@ whole algorithm name.
 - match: 'mlkem1024nistp384-sha384'
   category: key-exchange          # optional: limit to one asset category
   protocol: strongswan             # optional: limit to one plugin / protocol
+  role: chain                      # optional: limit to one role (e.g. CA certificates)
+  min_weight: 1.0                  # optional: do not let the role weight this finding down
   level: L2                        # L0 | L1 | L2 | L3 | INFO
   family: hybrid-lattice           # classic | lattice | hybrid-lattice | hash | code | hybrid-code | symmetric
   note: {ja: ..., en: ..., de: ...}
