@@ -534,6 +534,9 @@ actions:
       en: "Decide how to protect MySQL traffic"
       de: "Entscheiden, wie der MySQL-Verkehr geschützt wird"
     why:
+      ja: "MySQL 8.0 と 8.4 は、OpenSSL 3.5 でも鍵交換に P-256 / P-384 / P-521 しか使いません（PQC Compass のCI、Ubuntu 26.04 の MySQL 8.4.13 で確認）。この2つの版には、これを変える設定がありません。"
+      en: "MySQL 8.0 and 8.4 use only P-256 / P-384 / P-521 for key exchange, even with OpenSSL 3.5 (seen in PQC Compass's CI with MySQL 8.4.13 on Ubuntu 26.04). These versions have no setting that changes this."
+      de: "MySQL 8.0 und 8.4 verwenden für den Schlüsselaustausch nur P-256 / P-384 / P-521, selbst mit OpenSSL 3.5 (beobachtet in der CI von PQC Compass mit MySQL 8.4.13 unter Ubuntu 26.04). Diese Versionen haben keine Einstellung, die das ändert."
       ja: "MySQL 8.0 と 8.4 は、OpenSSL 3.5 でも鍵交換に P-256 / P-384 / P-521 しか使いません（PQC Compass のCI、Ubuntu 26.04 の MySQL 8.4.13 で確認）。これを変える設定は見つかっていません。"
       en: "MySQL 8.0 and 8.4 use only P-256 / P-384 / P-521 for key exchange, even with OpenSSL 3.5 (seen in PQC Compass's CI with MySQL 8.4.13 on Ubuntu 26.04). We have not found a setting that changes this."
       de: "MySQL 8.0 und 8.4 verwenden für den Schlüsselaustausch nur P-256 / P-384 / P-521, selbst mit OpenSSL 3.5 (beobachtet in der CI von PQC Compass mit MySQL 8.4.13 unter Ubuntu 26.04). Eine Einstellung, die das ändert, haben wir nicht gefunden."
@@ -544,16 +547,19 @@ actions:
           1. 信頼できないネットワークに出さない：`bind_address` をループバックか閉じたネットワークに限り、外からの接続は PQ 対応の VPN や SSH トンネルを経由させる。
           2. MariaDB に移る：MariaDB は OpenSSL の標準に従い、MariaDB 11.8 と OpenSSL 3.5 では X25519MLKEM768 が使われました（PQC Compass のCI、Debian 13）。
           3. PQ 対応の TLS プロキシを前に置き、MySQL へはローカルで接続する。
+          4. MySQL 26.7 以上（OpenSSL 3.5 以上でビルドされたもの）に上げる：PQ 鍵交換が既定で優先され、`tls_kex` と `force_pqc` で指定もできます（MySQL 26.7 リファレンスマニュアル「Post-Quantum Cryptography」）。PQC Compass の CI ではまだ確かめていません。
         en: |
           Pick one:
           1. Keep it off untrusted networks: limit `bind_address` to loopback or a private network, and route remote clients through a PQ-capable VPN or SSH tunnel.
           2. Move to MariaDB, which follows OpenSSL's defaults: MariaDB 11.8 with OpenSSL 3.5 negotiated X25519MLKEM768 (PQC Compass's CI, Debian 13).
           3. Put a PQ-capable TLS proxy in front and connect to MySQL locally.
+          4. Move to MySQL 26.7 or later built with OpenSSL 3.5+: it prefers PQ key exchange by default, and `tls_kex` / `force_pqc` control it (MySQL 26.7 Reference Manual, "Post-Quantum Cryptography"). Not yet checked in PQC Compass's CI.
         de: |
           Wählen Sie eine Möglichkeit:
           1. Aus nicht vertrauenswürdigen Netzen heraushalten: `bind_address` auf Loopback oder ein privates Netz beschränken und entfernte Clients über ein PQ-fähiges VPN oder einen SSH-Tunnel führen.
           2. Auf MariaDB wechseln, das den OpenSSL-Standards folgt: MariaDB 11.8 mit OpenSSL 3.5 handelte X25519MLKEM768 aus (CI von PQC Compass, Debian 13).
           3. Einen PQ-fähigen TLS-Proxy vorschalten und lokal mit MySQL verbinden.
+          4. Auf MySQL 26.7 oder neuer (gebaut mit OpenSSL 3.5+) wechseln: Es bevorzugt standardmäßig PQ-Schlüsselaustausch, `tls_kex` / `force_pqc` steuern ihn (MySQL 26.7 Reference Manual, „Post-Quantum Cryptography"). In der CI von PQC Compass noch nicht geprüft.
     verify:
       ja: "`pqc-compass plan` でこの項目が消えること（ループバック限定にした場合など）"
       en: "`pqc-compass plan` no longer lists this (for example once it listens on loopback only)"

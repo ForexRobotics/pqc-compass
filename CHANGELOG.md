@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **MySQL 26.7.** MySQL 26.7 added PQ key exchange (`tls_kex`, `force_pqc`;
+  with OpenSSL 3.5+ PQ groups are preferred by default, per the MySQL 26.7
+  Reference Manual). The `mysql` plugin now reads `tls_kex` when it is set, and
+  for MySQL 26.7+ without it uses OpenSSL's defaults instead of the fixed
+  P-256/P-384/P-521 that 8.0/8.4 use. The "Decide how to protect MySQL traffic"
+  action lists moving to 26.7+ as a fourth option (not yet checked in CI).
 - **VPN (#13).** New `local` plugins:
   - `wireguard`: one finding per `[Peer]`. Curve25519 alone is L1; a peer with a
     `PresharedKey` is L3 (wg(8): a symmetric key mixed in "for post-quantum
