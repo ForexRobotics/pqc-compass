@@ -83,9 +83,15 @@ or a configuration manager. It never changes anything.
   the OpenSSH 10 client order used to work out the negotiated KEX.
 - `src/pqc_compass/probes/certs.py`: X.509 description (key type and size,
   signature algorithm, PQ OIDs) and certificate file scanning.
-- `src/pqc_compass/probes/configs.py`: sshd, nginx, Apache, HAProxy and OpenSSL
-  configuration parsers, plus installed OpenSSL/OpenSSH versions. Default paths
-  cover Ubuntu/Debian, Alpine and RHEL.
+- `src/pqc_compass/plugins/`: one module per service (`sshd`, `nginx`, `apache`,
+  `haproxy`, `openssl_cnf`, ...), each defining `PLUGIN = Plugin(...)` and found
+  automatically. `plugins/base.py` has the `Plugin` fields and shared helpers
+  (TLS directive parser, include tracing). Default paths cover Ubuntu/Debian,
+  Alpine and RHEL.
+- `src/pqc_compass/probes/configs.py`: `pqc-compass local` itself: runs the
+  plugins, marks files that are never included as `unused`, reads the OS and
+  the installed OpenSSL/OpenSSH, and adds each service's built-in default key
+  exchange when its configuration sets none.
 - `src/pqc_compass/rules/`: the YAML rules and the engine (levels, scores,
   per-target posture).
 - `src/pqc_compass/plan.py` and `src/pqc_compass/rules/actions.yaml`: `pqc-compass plan`.
