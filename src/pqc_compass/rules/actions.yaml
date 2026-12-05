@@ -32,9 +32,9 @@ upgrade_to:
   alpine: "3.22"
 
 effort_labels:
-  low: {ja: "小", en: "low"}
-  medium: {ja: "中", en: "medium"}
-  high: {ja: "大", en: "high"}
+  low: {ja: "小", en: "low", de: "gering"}
+  medium: {ja: "中", en: "medium", de: "mittel"}
+  high: {ja: "大", en: "high", de: "hoch"}
 
 actions:
 
@@ -45,12 +45,15 @@ actions:
     title:
       ja: "TLS 1.0 / 1.1 を無効にする"
       en: "Disable TLS 1.0 and 1.1"
+      de: "TLS 1.0 und 1.1 abschalten"
     why:
       ja: "TLS 1.0/1.1 は古典暗号としても弱く、主要なブラウザはすでに使っていません。無効にしても困る利用者はほぼいません。"
       en: "TLS 1.0 and 1.1 are weak even against classical attackers, and current browsers no longer use them. Turning them off affects almost no one."
+      de: "TLS 1.0 und 1.1 sind schon gegen klassische Angreifer schwach, und aktuelle Browser verwenden sie nicht mehr. Das Abschalten betrifft kaum jemanden."
     why_overridden:
       ja: "今は各サイトの設定で上書きされていて使われていませんが、残しておくと、ssl_protocols を書かない新しいサイトがこの設定を引き継いでしまいます。"
       en: "Your sites override this today, so it is not in use, but a new site without its own ssl_protocols would inherit it."
+      de: "Ihre Sites überschreiben diese Einstellung derzeit, daher wird sie nicht genutzt. Eine neue Site ohne eigenes ssl_protocols würde sie aber erben."
     variants:
       nginx:
         ja: |
@@ -61,6 +64,10 @@ actions:
           In {where}, change the line to:
           `ssl_protocols TLSv1.2 TLSv1.3;`
           Apply: `sudo nginx -t && sudo systemctl reload nginx`
+        de: |
+          Ändern Sie in {where} die Zeile in:
+          `ssl_protocols TLSv1.2 TLSv1.3;`
+          Übernehmen: `sudo nginx -t && sudo systemctl reload nginx`
       apache:
         ja: |
           {where} を次のように変更します。
@@ -70,6 +77,10 @@ actions:
           In {where}, change the line to:
           `SSLProtocol -all +TLSv1.2 +TLSv1.3`
           Apply: `sudo apachectl configtest && sudo systemctl reload apache2` (`httpd` on RHEL)
+        de: |
+          Ändern Sie in {where} die Zeile in:
+          `SSLProtocol -all +TLSv1.2 +TLSv1.3`
+          Übernehmen: `sudo apachectl configtest && sudo systemctl reload apache2` (unter RHEL `httpd`)
       postfix:
         ja: |
           {where} に設定します（Postfix 3.6 以上の書き方）。
@@ -83,6 +94,12 @@ actions:
           `smtpd_tls_protocols = >=TLSv1.2` (opportunistic TLS on port 25)
           On port 25, senders that only speak TLS 1.0/1.1 will then send in plaintext instead; decide by your own policy.
           Apply: `sudo postfix reload`
+        de: |
+          In {where} (Syntax ab Postfix 3.6):
+          `smtpd_tls_mandatory_protocols = >=TLSv1.2` (wo TLS Pflicht ist, z. B. Submission)
+          `smtpd_tls_protocols = >=TLSv1.2` (opportunistisches TLS auf Port 25)
+          Absender, die nur TLS 1.0/1.1 beherrschen, schicken auf Port 25 dann unverschlüsselt; entscheiden Sie nach Ihrer eigenen Richtlinie.
+          Übernehmen: `sudo postfix reload`
       dovecot:
         ja: |
           `/etc/dovecot/conf.d/10-ssl.conf` に `ssl_min_protocol = TLSv1.2` を設定します。
@@ -90,17 +107,24 @@ actions:
         en: |
           In `/etc/dovecot/conf.d/10-ssl.conf`, set `ssl_min_protocol = TLSv1.2`.
           Apply: `sudo doveadm reload`
+        de: |
+          Setzen Sie in `/etc/dovecot/conf.d/10-ssl.conf` `ssl_min_protocol = TLSv1.2`.
+          Übernehmen: `sudo doveadm reload`
       openssl:
         ja: |
           {where} の `MinProtocol` を `TLSv1.2` にします。この設定を読むすべてのプログラムに効くので、影響範囲を確認してから変更してください。
         en: |
           In {where}, set `MinProtocol = TLSv1.2`. Every program that reads this file is affected, so check who uses it first.
+        de: |
+          Setzen Sie in {where} `MinProtocol = TLSv1.2`. Das betrifft jedes Programm, das diese Datei liest; prüfen Sie also zuerst, wer sie verwendet.
       generic:
         ja: "{where} のTLS設定で、TLS 1.0/1.1 を無効にします（最小バージョンを TLS 1.2 に）。"
         en: "In the TLS configuration of {where}, disable TLS 1.0/1.1 (minimum version TLS 1.2)."
+        de: "Schalten Sie in der TLS-Konfiguration von {where} TLS 1.0/1.1 ab (Mindestversion TLS 1.2)."
     verify:
       ja: "`pqc-compass scan {scan_targets}` で TLS1.0 / TLS1.1 が出ないこと"
       en: "`pqc-compass scan {scan_targets}` no longer lists TLS1.0 / TLS1.1"
+      de: "`pqc-compass scan {scan_targets}` zeigt TLS1.0 / TLS1.1 nicht mehr"
 
   enable-tls:
     effort: low
@@ -108,9 +132,11 @@ actions:
     title:
       ja: "TLS を有効にする"
       en: "Turn TLS on"
+      de: "TLS einschalten"
     why:
       ja: "{where} は TLS を使わない設定です。メールやパスワードが平文で流れ、量子計算機を待たずに読めてしまいます。"
       en: "{where} runs without TLS: mail and passwords cross the network in plaintext, readable today, no quantum computer needed."
+      de: "{where} läuft ohne TLS: E-Mails und Passwörter gehen unverschlüsselt durchs Netz und sind schon heute lesbar, ganz ohne Quantencomputer."
     variants:
       postfix:
         ja: |
@@ -125,6 +151,12 @@ actions:
           `smtpd_tls_cert_file = /etc/letsencrypt/live/<domain>/fullchain.pem`
           `smtpd_tls_key_file = /etc/letsencrypt/live/<domain>/privkey.pem`
           Apply: `sudo postfix reload`
+        de: |
+          Schalten Sie in `/etc/postfix/main.cf` TLS ein und geben Sie Ihr Zertifikat an:
+          `smtpd_tls_security_level = may`
+          `smtpd_tls_cert_file = /etc/letsencrypt/live/<domain>/fullchain.pem`
+          `smtpd_tls_key_file = /etc/letsencrypt/live/<domain>/privkey.pem`
+          Übernehmen: `sudo postfix reload`
       dovecot:
         ja: |
           `/etc/dovecot/conf.d/10-ssl.conf` で `ssl = required`（または `yes`）にし、`ssl_cert` / `ssl_key` を指定します。
@@ -132,6 +164,9 @@ actions:
         en: |
           In `/etc/dovecot/conf.d/10-ssl.conf`, set `ssl = required` (or `yes`) and `ssl_cert` / `ssl_key`.
           Apply: `sudo doveadm reload`
+        de: |
+          Setzen Sie in `/etc/dovecot/conf.d/10-ssl.conf` `ssl = required` (oder `yes`) sowie `ssl_cert` / `ssl_key`.
+          Übernehmen: `sudo doveadm reload`
       postgresql:
         ja: |
           {where} で `ssl = on` にし、`ssl_cert_file` / `ssl_key_file` を指定します。クライアントにも TLS を必須にするなら、`pg_hba.conf` の `host` 行を `hostssl` に変えます。
@@ -139,6 +174,9 @@ actions:
         en: |
           In {where}, set `ssl = on` with `ssl_cert_file` / `ssl_key_file`. To require TLS from clients too, change `host` lines in `pg_hba.conf` to `hostssl`.
           Apply: `sudo systemctl reload postgresql`
+        de: |
+          Setzen Sie in {where} `ssl = on` mit `ssl_cert_file` / `ssl_key_file`. Um TLS auch von Clients zu verlangen, ändern Sie die `host`-Zeilen in `pg_hba.conf` in `hostssl`.
+          Übernehmen: `sudo systemctl reload postgresql`
       mariadb:
         ja: |
           MariaDB の設定（`[mariadbd]` セクション）に `ssl_cert` と `ssl_key` を指定します。すべてのクライアントが TLS に対応しているなら `require_secure_transport = ON` も設定します。
@@ -146,17 +184,24 @@ actions:
         en: |
           In MariaDB's option file (`[mariadbd]` section), set `ssl_cert` and `ssl_key`; add `require_secure_transport = ON` once every client speaks TLS.
           Apply: `sudo systemctl restart mariadb`
+        de: |
+          Setzen Sie in der Optionsdatei von MariaDB (Abschnitt `[mariadbd]`) `ssl_cert` und `ssl_key`; ergänzen Sie `require_secure_transport = ON`, sobald alle Clients TLS sprechen.
+          Übernehmen: `sudo systemctl restart mariadb`
       redis:
         ja: |
           {where} で `tls-port 6379`（と `port 0`）、`tls-cert-file`、`tls-key-file`、`tls-ca-cert-file` を指定します。クライアント側も TLS 接続（`rediss://`）に変える必要があります。
         en: |
           In {where}, set `tls-port 6379` (and `port 0`), `tls-cert-file`, `tls-key-file` and `tls-ca-cert-file`. Clients must switch to TLS (`rediss://`) too.
+        de: |
+          Setzen Sie in {where} `tls-port 6379` (und `port 0`), `tls-cert-file`, `tls-key-file` und `tls-ca-cert-file`. Auch die Clients müssen auf TLS (`rediss://`) umgestellt werden.
       generic:
         ja: "{where} で TLS を有効にします。"
         en: "Turn TLS on for {where}."
+        de: "Schalten Sie TLS für {where} ein."
     verify:
       ja: "`pqc-compass scan {scan_targets}` で TLS の結果が出ること"
       en: "`pqc-compass scan {scan_targets}` shows TLS results"
+      de: "`pqc-compass scan {scan_targets}` zeigt TLS-Ergebnisse"
 
   disable-weak-ssh:
     effort: low
@@ -164,9 +209,11 @@ actions:
     title:
       ja: "SSHの弱い方式を無効にする"
       en: "Remove weak SSH algorithms"
+      de: "Schwache SSH-Algorithmen entfernen"
     why:
       ja: "{algs} は古典暗号としても弱い方式です（SHA-1 や DSA）。最近のSSHクライアントはこれらを必要としません。"
       en: "{algs} are weak even classically (SHA-1 or DSA). Current SSH clients do not need them."
+      de: "{algs} sind schon klassisch schwach (SHA-1 oder DSA). Aktuelle SSH-Clients brauchen sie nicht."
     variants:
       local:
         ja: |
@@ -179,12 +226,19 @@ actions:
           {ssh_lines}
           Apply: `sudo sshd -t && sudo systemctl reload ssh` (`sshd` on some distros).
           Keep your current session open and test a new login from another terminal.
+        de: |
+          Fügen Sie diese Zeilen in `/etc/ssh/sshd_config` ein (ein führendes `-` entfernt sie aus den Voreinstellungen):
+          {ssh_lines}
+          Übernehmen: `sudo sshd -t && sudo systemctl reload ssh` (bei manchen Distributionen `sshd`).
+          Lassen Sie die aktuelle Sitzung offen und testen Sie eine neue Anmeldung aus einem anderen Terminal.
       generic:
         ja: "{where} のSSHサーバー設定で {algs} を無効にします。"
         en: "On {where}, disable {algs} in the SSH server configuration."
+        de: "Schalten Sie auf {where} {algs} in der Konfiguration des SSH-Servers ab."
     verify:
       ja: "`pqc-compass scan {scan_targets}` で弱い方式が出ないこと"
       en: "`pqc-compass scan {scan_targets}` lists none of them"
+      de: "`pqc-compass scan {scan_targets}` zeigt keinen davon mehr"
 
   reissue-weak-certificate:
     effort: low
@@ -192,9 +246,11 @@ actions:
     title:
       ja: "弱い証明書を再発行する"
       en: "Reissue weak certificates"
+      de: "Schwache Zertifikate neu ausstellen"
     why:
       ja: "{algs} は古典暗号としても短い鍵か、SHA-1/MD5 の署名です。"
       en: "{algs}: the key is too short or the signature uses SHA-1/MD5, which is weak even classically."
+      de: "{algs}: Der Schlüssel ist zu kurz oder die Signatur nutzt SHA-1/MD5, was schon klassisch schwach ist."
     variants:
       generic:
         ja: |
@@ -203,9 +259,13 @@ actions:
         en: |
           Reissue {where} with RSA-3072 or larger, or ECDSA P-256 or larger, signed with SHA-256 or better.
           With Let's Encrypt (certbot): `sudo certbot renew --force-renewal --key-type ecdsa`
+        de: |
+          Stellen Sie {where} mit RSA-3072 oder größer bzw. ECDSA P-256 oder größer neu aus, signiert mit SHA-256 oder besser.
+          Mit Let's Encrypt (certbot): `sudo certbot renew --force-renewal --key-type ecdsa`
     verify:
       ja: "`pqc-compass local` / `pqc-compass scan {scan_targets}` で L0 の証明書が出ないこと"
       en: "`pqc-compass local` / `pqc-compass scan {scan_targets}` show no L0 certificate"
+      de: "`pqc-compass local` / `pqc-compass scan {scan_targets}` zeigen kein L0-Zertifikat"
 
   # ------------------------------------------------- get ML-KEM into key exchange
   os-upgrade-for-pq:
@@ -214,6 +274,7 @@ actions:
     title:
       ja: "{os_from} から {os_to} に上げて、ML-KEM を使えるようにする"
       en: "Upgrade {os_from} to {os_to} to get ML-KEM"
+      de: "{os_from} auf {os_to} aktualisieren, um ML-KEM zu erhalten"
     why:
       ja: |
         このサーバーの OpenSSL {openssl_from} は ML-KEM に対応していないため、Webサーバーは古典暗号の鍵交換（{kex}）しか使えません。今の通信は「記録して後で解読」される対象です。
@@ -221,6 +282,9 @@ actions:
       en: |
         OpenSSL {openssl_from} on this host has no ML-KEM, so the web server can only use classical key exchange ({kex}). Traffic today can be recorded and decrypted later.
         {os_to} ships OpenSSL {openssl_to} and OpenSSH {openssh_to}: services that follow OpenSSL's default groups (nginx, Apache, Dovecot, ...) then negotiate X25519MLKEM768, and SSH mlkem768x25519-sha256, without any configuration change.
+      de: |
+        OpenSSL {openssl_from} auf diesem Host hat kein ML-KEM, daher kann der Webserver nur klassischen Schlüsselaustausch ({kex}) nutzen. Heutiger Verkehr kann aufgezeichnet und später entschlüsselt werden.
+        {os_to} bringt OpenSSL {openssl_to} und OpenSSH {openssh_to} mit: Dienste, die den Standardgruppen von OpenSSL folgen (nginx, Apache, Dovecot, ...), handeln dann X25519MLKEM768 aus und SSH mlkem768x25519-sha256, ohne Änderung der Konfiguration.
     variants:
       ubuntu:
         ja: |
@@ -233,6 +297,11 @@ actions:
           2. Bring the current release up to date: `sudo apt update && sudo apt full-upgrade`
           3. Upgrade: `sudo do-release-upgrade`. If no new release is offered, check that `/etc/update-manager/release-upgrades` says `Prompt=lts`.
           4. After the reboot, check that nginx, sshd and your other services are running.
+        de: |
+          1. Probieren Sie es zuerst auf einem Testsystem aus und legen Sie eine Sicherung oder einen Snapshot an.
+          2. Bringen Sie die aktuelle Version auf den neuesten Stand: `sudo apt update && sudo apt full-upgrade`
+          3. Aktualisieren: `sudo do-release-upgrade`. Wird keine neue Version angeboten, prüfen Sie, ob in `/etc/update-manager/release-upgrades` `Prompt=lts` steht.
+          4. Prüfen Sie nach dem Neustart, ob nginx, sshd und Ihre anderen Dienste laufen.
       debian:
         ja: |
           1. 先に検証用のサーバーで試し、バックアップかスナップショットを取ります。
@@ -242,6 +311,10 @@ actions:
           1. Try it on a staging host first, and take a backup or snapshot.
           2. Follow the upgrade chapter of the {os_to} release notes: point APT at the new release, then `sudo apt update && sudo apt full-upgrade`.
           3. After the reboot, check that your services are running.
+        de: |
+          1. Probieren Sie es zuerst auf einem Testsystem aus und legen Sie eine Sicherung oder einen Snapshot an.
+          2. Folgen Sie dem Upgrade-Kapitel der Versionshinweise zu {os_to}: APT auf die neue Version umstellen, dann `sudo apt update && sudo apt full-upgrade`.
+          3. Prüfen Sie nach dem Neustart, ob Ihre Dienste laufen.
       alpine:
         ja: |
           1. 先に検証用の環境で試し、バックアップを取ります（コンテナならイメージを {os_to} 以降で作り直すのが簡単です）。
@@ -251,6 +324,10 @@ actions:
           1. Try it on a test system first and take a backup (for containers, rebuilding the image on {os_to} or later is simplest).
           2. Set the version in `/etc/apk/repositories` to `v{os_to_version}` or later, then `apk update && apk upgrade --available`.
           3. Restart your services and check that they run.
+        de: |
+          1. Probieren Sie es zuerst auf einem Testsystem aus und legen Sie eine Sicherung an (bei Containern ist es am einfachsten, das Image auf {os_to} oder neuer neu zu bauen).
+          2. Setzen Sie die Version in `/etc/apk/repositories` auf `v{os_to_version}` oder neuer, dann `apk update && apk upgrade --available`.
+          3. Starten Sie Ihre Dienste neu und prüfen Sie, ob sie laufen.
       generic:
         ja: |
           OpenSSL 3.5 以上を標準で含むOSのリリースに上げるか、Webサーバーを OpenSSL 3.5 以上とともに入れ直します。
@@ -258,6 +335,9 @@ actions:
         en: |
           Move to an OS release that ships OpenSSL 3.5 or later, or reinstall the web server against OpenSSL 3.5+.
           Building it yourself means tracking every security update yourself; keep that as a last resort.
+        de: |
+          Wechseln Sie auf eine Betriebssystemversion mit OpenSSL 3.5 oder neuer, oder installieren Sie den Webserver gegen OpenSSL 3.5+ neu.
+          Wer selbst baut, muss jedes Sicherheitsupdate selbst verfolgen; das sollte der letzte Ausweg bleiben.
     verify:
       ja: |
         `openssl version` が 3.5 以上であること
@@ -267,6 +347,10 @@ actions:
         `openssl version` reports 3.5 or later
         `pqc-compass local` shows L2 key exchange
         `pqc-compass scan {scan_targets}` shows X25519MLKEM768 as negotiated
+      de: |
+        `openssl version` meldet 3.5 oder neuer
+        `pqc-compass local` zeigt L2-Schlüsselaustausch
+        `pqc-compass scan {scan_targets}` zeigt X25519MLKEM768 als ausgehandelt
 
   enable-pq-groups:
     effort: low
@@ -274,9 +358,11 @@ actions:
     title:
       ja: "TLS の鍵交換に X25519MLKEM768 を加える"
       en: "Add X25519MLKEM768 to TLS key exchange"
+      de: "X25519MLKEM768 zum TLS-Schlüsselaustausch hinzufügen"
     why:
       ja: "OpenSSL {openssl_from} は ML-KEM に対応していますが、設定で鍵交換の方式を古典暗号だけに限定しているため、PQ鍵交換が使われていません。"
       en: "OpenSSL {openssl_from} supports ML-KEM, but the configuration limits key exchange to classical groups, so no PQ key exchange happens."
+      de: "OpenSSL {openssl_from} unterstützt ML-KEM, aber die Konfiguration beschränkt den Schlüsselaustausch auf klassische Gruppen, daher findet kein PQ-Schlüsselaustausch statt."
     variants:
       nginx:
         ja: |
@@ -287,6 +373,10 @@ actions:
           In {where}, remove `ssl_ecdh_curve` (OpenSSL 3.5 puts X25519MLKEM768 first by default) or put it first:
           `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;`
           Apply: `sudo nginx -t && sudo systemctl reload nginx`
+        de: |
+          Entfernen Sie in {where} `ssl_ecdh_curve` (OpenSSL 3.5 setzt X25519MLKEM768 standardmäßig an die erste Stelle) oder stellen Sie es an den Anfang:
+          `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;`
+          Übernehmen: `sudo nginx -t && sudo systemctl reload nginx`
       apache:
         ja: |
           {where} の `SSLOpenSSLConfCmd Groups`（または `Curves`）を消すか、先頭に X25519MLKEM768 を加えます。
@@ -294,12 +384,17 @@ actions:
         en: |
           In {where}, remove `SSLOpenSSLConfCmd Groups` (or `Curves`), or put X25519MLKEM768 first:
           `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1:secp384r1`
+        de: |
+          Entfernen Sie in {where} `SSLOpenSSLConfCmd Groups` (oder `Curves`) oder stellen Sie X25519MLKEM768 an den Anfang:
+          `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1:secp384r1`
       generic:
         ja: "{where} で鍵交換の方式（groups / curves）の先頭に X25519MLKEM768 を加えるか、指定を消して OpenSSL 3.5 の標準に任せます。"
         en: "In {where}, put X25519MLKEM768 first in the key-exchange groups/curves, or remove the setting to use the OpenSSL 3.5 default."
+        de: "Stellen Sie in {where} X25519MLKEM768 an den Anfang der Gruppen/Kurven für den Schlüsselaustausch, oder entfernen Sie die Einstellung, um den Standard von OpenSSL 3.5 zu nutzen."
     verify:
       ja: "`pqc-compass scan {scan_targets}` で X25519MLKEM768 が negotiated になること"
       en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 as negotiated"
+      de: "`pqc-compass scan {scan_targets}` zeigt X25519MLKEM768 als ausgehandelt"
 
   postfix-pq-curves:
     effort: low
@@ -307,9 +402,11 @@ actions:
     title:
       ja: "Postfix の鍵交換に X25519MLKEM768 を加える"
       en: "Add X25519MLKEM768 to Postfix"
+      de: "X25519MLKEM768 zu Postfix hinzufügen"
     why:
       ja: "Postfix は OpenSSL の標準ではなく、自前の方式のリスト（tls_eecdh_auto_curves）を使います。そのため Ubuntu 26.04（Postfix 3.10.6、OpenSSL 3.5.5）でも、そのままでは SMTP は古典暗号の x25519 のままです。リストの先頭に X25519MLKEM768 を加えると、X25519MLKEM768 が使われることを PQC Compass のCIで確認しています。"
       en: "Postfix uses its own curve list (tls_eecdh_auto_curves), not OpenSSL's default, so even on Ubuntu 26.04 (Postfix 3.10.6, OpenSSL 3.5.5) SMTP stays on classical x25519. With X25519MLKEM768 first in that list it negotiates X25519MLKEM768; PQC Compass's CI checks this."
+      de: "Postfix verwendet eine eigene Kurvenliste (tls_eecdh_auto_curves) statt des OpenSSL-Standards, daher bleibt SMTP selbst unter Ubuntu 26.04 (Postfix 3.10.6, OpenSSL 3.5.5) beim klassischen x25519. Steht X25519MLKEM768 an erster Stelle dieser Liste, wird X25519MLKEM768 ausgehandelt; die CI von PQC Compass prüft das."
     variants:
       generic:
         ja: |
@@ -322,12 +419,19 @@ actions:
           `tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1 secp384r1`
           Apply: `sudo postfix reload`
           Below OpenSSL 3.5 the X25519MLKEM768 entry is skipped and Postfix keeps using x25519 (harmless, but no effect).
+        de: |
+          {prefix}Setzen Sie in `/etc/postfix/main.cf`:
+          `tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1 secp384r1`
+          Übernehmen: `sudo postfix reload`
+          Unter OpenSSL 3.5 wird der Eintrag X25519MLKEM768 übersprungen und Postfix bleibt bei x25519 (unschädlich, aber ohne Wirkung).
     after_upgrade:
       ja: "OpenSSL 3.5 になってから効果が出ます。"
       en: "This takes effect once OpenSSL is 3.5 or later."
+      de: "Das wirkt, sobald OpenSSL 3.5 oder neuer installiert ist."
     verify:
       ja: "`pqc-compass scan {scan_targets}` で SMTP の X25519MLKEM768 が negotiated になること"
       en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 negotiated on SMTP"
+      de: "`pqc-compass scan {scan_targets}` zeigt X25519MLKEM768 als ausgehandelt für SMTP"
 
   postgresql-pq-groups:
     effort: low
@@ -335,9 +439,11 @@ actions:
     title:
       ja: "PostgreSQL の鍵交換に X25519MLKEM768 を加える"
       en: "Add X25519MLKEM768 to PostgreSQL"
+      de: "X25519MLKEM768 zu PostgreSQL hinzufügen"
     why:
       ja: "PostgreSQL は OpenSSL の標準ではなく自分の設定（ssl_groups、標準は X25519:prime256v1）で鍵交換の方式を決めるため、OpenSSL 3.5 でも古典暗号のままです。PostgreSQL 18 で ssl_groups の先頭に X25519MLKEM768 を加えると、X25519MLKEM768 が使われることを PQC Compass のCI（Ubuntu 26.04、OpenSSL 3.5.5）で確認しています。"
       en: "PostgreSQL picks key-exchange groups from its own setting (ssl_groups, default X25519:prime256v1), not OpenSSL's default, so it stays classical even on OpenSSL 3.5. On PostgreSQL 18, X25519MLKEM768 first in ssl_groups is negotiated; PQC Compass's CI checks this (Ubuntu 26.04, OpenSSL 3.5.5)."
+      de: "PostgreSQL wählt die Gruppen für den Schlüsselaustausch aus einer eigenen Einstellung (ssl_groups, Standard X25519:prime256v1) statt aus dem OpenSSL-Standard und bleibt daher selbst mit OpenSSL 3.5 klassisch. Unter PostgreSQL 18 wird X25519MLKEM768 an erster Stelle von ssl_groups ausgehandelt; die CI von PQC Compass prüft das (Ubuntu 26.04, OpenSSL 3.5.5)."
     variants:
       generic:
         ja: |
@@ -348,12 +454,18 @@ actions:
           {prefix}In {where} (needs OpenSSL 3.5 or later):
           `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`
           Apply: `sudo systemctl reload postgresql`
+        de: |
+          {prefix}In {where} (erfordert OpenSSL 3.5 oder neuer):
+          `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`
+          Übernehmen: `sudo systemctl reload postgresql`
     after_upgrade:
       ja: "OpenSSL 3.5 になってから行ってください。"
       en: "Do this once OpenSSL is 3.5 or later."
+      de: "Erledigen Sie das, sobald OpenSSL 3.5 oder neuer installiert ist."
     verify:
       ja: "`pqc-compass scan {scan_targets}` で X25519MLKEM768 が negotiated になること"
       en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 as negotiated"
+      de: "`pqc-compass scan {scan_targets}` zeigt X25519MLKEM768 als ausgehandelt"
 
   postgresql-upgrade-18:
     effort: high
@@ -361,9 +473,11 @@ actions:
     title:
       ja: "PostgreSQL を 18 以上に上げて ML-KEM を使えるようにする"
       en: "Upgrade PostgreSQL to 18 or later for ML-KEM"
+      de: "PostgreSQL für ML-KEM auf 18 oder neuer aktualisieren"
     why:
       ja: "PostgreSQL 17 以前は鍵交換に古典暗号の曲線を1つしか指定できません（ssl_ecdh_curve、標準は prime256v1）。PQC Compass のCIでは、PostgreSQL 15 と 17 は OpenSSL 3.5 でも X25519MLKEM768 を受け付けませんでした。PostgreSQL 18 から複数の方式を指定できる ssl_groups が使えます。"
       en: "PostgreSQL 17 and earlier take a single classical curve for key exchange (ssl_ecdh_curve, default prime256v1). In PQC Compass's CI, PostgreSQL 15 and 17 rejected X25519MLKEM768 even with OpenSSL 3.5. PostgreSQL 18 adds ssl_groups, which takes a list."
+      de: "PostgreSQL 17 und älter nehmen für den Schlüsselaustausch eine einzige klassische Kurve (ssl_ecdh_curve, Standard prime256v1). In der CI von PQC Compass lehnten PostgreSQL 15 und 17 X25519MLKEM768 selbst mit OpenSSL 3.5 ab. PostgreSQL 18 bringt ssl_groups, das eine Liste annimmt."
     variants:
       generic:
         ja: |
@@ -376,9 +490,15 @@ actions:
           2. Install PostgreSQL 18 and move the data (`pg_upgradecluster` on Debian/Ubuntu, otherwise `pg_upgrade` or `pg_dump` / `pg_restore`). Ubuntu 26.04 ships PostgreSQL 18.
           3. Set `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (needs OpenSSL 3.5 or later).
           Until then, keep PostgreSQL off untrusted networks (narrow `listen_addresses`, or keep it behind a private network or a PQ-capable VPN) so its traffic is harder to record.
+        de: |
+          1. Legen Sie eine Sicherung an und probieren Sie es zuerst auf einem Testsystem aus.
+          2. Installieren Sie PostgreSQL 18 und übertragen Sie die Daten (`pg_upgradecluster` unter Debian/Ubuntu, sonst `pg_upgrade` oder `pg_dump` / `pg_restore`). Ubuntu 26.04 bringt PostgreSQL 18 mit.
+          3. Setzen Sie `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` (erfordert OpenSSL 3.5 oder neuer).
+          Halten Sie PostgreSQL bis dahin aus nicht vertrauenswürdigen Netzen heraus (`listen_addresses` einschränken oder hinter einem privaten Netz bzw. einem PQ-fähigen VPN betreiben), damit sein Verkehr schwerer aufzuzeichnen ist.
     verify:
       ja: "`pqc-compass scan {scan_targets}` で X25519MLKEM768 が negotiated になること"
       en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 as negotiated"
+      de: "`pqc-compass scan {scan_targets}` zeigt X25519MLKEM768 als ausgehandelt"
 
   mysql-classical-groups:
     effort: high
@@ -386,9 +506,11 @@ actions:
     title:
       ja: "MySQL の通信を量子計算機から守る方法を決める"
       en: "Decide how to protect MySQL traffic"
+      de: "Entscheiden, wie der MySQL-Verkehr geschützt wird"
     why:
       ja: "MySQL 8.0 と 8.4 は、OpenSSL 3.5 でも鍵交換に P-256 / P-384 / P-521 しか使いません（PQC Compass のCI、Ubuntu 26.04 の MySQL 8.4.13 で確認）。これを変える設定は見つかっていません。"
       en: "MySQL 8.0 and 8.4 use only P-256 / P-384 / P-521 for key exchange, even with OpenSSL 3.5 (seen in PQC Compass's CI with MySQL 8.4.13 on Ubuntu 26.04). We have not found a setting that changes this."
+      de: "MySQL 8.0 und 8.4 verwenden für den Schlüsselaustausch nur P-256 / P-384 / P-521, selbst mit OpenSSL 3.5 (beobachtet in der CI von PQC Compass mit MySQL 8.4.13 unter Ubuntu 26.04). Eine Einstellung, die das ändert, haben wir nicht gefunden."
     variants:
       generic:
         ja: |
@@ -401,9 +523,15 @@ actions:
           1. Keep it off untrusted networks: limit `bind_address` to loopback or a private network, and route remote clients through a PQ-capable VPN or SSH tunnel.
           2. Move to MariaDB, which follows OpenSSL's defaults: MariaDB 11.8 with OpenSSL 3.5 negotiated X25519MLKEM768 (PQC Compass's CI, Debian 13).
           3. Put a PQ-capable TLS proxy in front and connect to MySQL locally.
+        de: |
+          Wählen Sie eine Möglichkeit:
+          1. Aus nicht vertrauenswürdigen Netzen heraushalten: `bind_address` auf Loopback oder ein privates Netz beschränken und entfernte Clients über ein PQ-fähiges VPN oder einen SSH-Tunnel führen.
+          2. Auf MariaDB wechseln, das den OpenSSL-Standards folgt: MariaDB 11.8 mit OpenSSL 3.5 handelte X25519MLKEM768 aus (CI von PQC Compass, Debian 13).
+          3. Einen PQ-fähigen TLS-Proxy vorschalten und lokal mit MySQL verbinden.
     verify:
       ja: "`pqc-compass plan` でこの項目が消えること（ループバック限定にした場合など）"
       en: "`pqc-compass plan` no longer lists this (for example once it listens on loopback only)"
+      de: "`pqc-compass plan` führt diesen Punkt nicht mehr auf (zum Beispiel, sobald nur noch auf Loopback gelauscht wird)"
 
   remote-tls-pq:
     effort: medium
@@ -411,9 +539,11 @@ actions:
     title:
       ja: "TLS サーバーに PQ 鍵交換を入れる"
       en: "Bring PQ key exchange to the TLS server"
+      de: "PQ-Schlüsselaustausch auf den TLS-Server bringen"
     why:
       ja: "{where} は最新のクライアントにも古典暗号の鍵交換（{kex}）しか提供していません。今の通信は「記録して後で解読」される対象です。"
       en: "{where} offers only classical key exchange ({kex}), even to current clients. Traffic today can be recorded and decrypted later."
+      de: "{where} bietet selbst aktuellen Clients nur klassischen Schlüsselaustausch ({kex}) an. Heutiger Verkehr kann aufgezeichnet und später entschlüsselt werden."
     variants:
       generic:
         ja: |
@@ -424,9 +554,14 @@ actions:
           Give the server a TLS library with ML-KEM (OpenSSL 3.5+, Go 1.24+, ...).
           Run `pqc-compass local` on that host for steps that match its OS.
           For a quick win on the public side, a PQ-capable CDN or reverse proxy in front also works (the hop behind it stays classical).
+        de: |
+          Geben Sie dem Server eine TLS-Bibliothek mit ML-KEM (OpenSSL 3.5+, Go 1.24+, ...).
+          Führen Sie `pqc-compass local` auf diesem Host aus, um Schritte passend zu seinem Betriebssystem zu erhalten.
+          Für einen schnellen Gewinn auf der öffentlichen Seite hilft auch ein vorgeschaltetes PQ-fähiges CDN oder ein Reverse Proxy (die Strecke dahinter bleibt klassisch).
     verify:
       ja: "`pqc-compass scan {scan_targets}` で X25519MLKEM768 が negotiated になること"
       en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 as negotiated"
+      de: "`pqc-compass scan {scan_targets}` zeigt X25519MLKEM768 als ausgehandelt"
 
   ssh-pq-kex:
     effort: low
@@ -434,9 +569,11 @@ actions:
     title:
       ja: "SSH の鍵交換を PQ ハイブリッドにする"
       en: "Use hybrid PQ key exchange for SSH"
+      de: "Hybriden PQ-Schlüsselaustausch für SSH verwenden"
     why:
       ja: "{where} のSSHは古典暗号の鍵交換（{kex}）を使っています。"
       en: "SSH on {where} uses classical key exchange ({kex})."
+      de: "SSH auf {where} nutzt klassischen Schlüsselaustausch ({kex})."
     variants:
       local:
         ja: |
@@ -447,12 +584,18 @@ actions:
           In `/etc/ssh/sshd_config`, remove `KexAlgorithms` to use the defaults (hybrid PQ since OpenSSH 9.0), or put a PQ algorithm first:
           `KexAlgorithms {ssh_pq_kex},curve25519-sha256`
           Apply: `sudo sshd -t && sudo systemctl reload ssh` (`sshd` on some distros). Keep your session open and test from another terminal.
+        de: |
+          Entfernen Sie in `/etc/ssh/sshd_config` `KexAlgorithms`, um die Voreinstellungen zu nutzen (hybrides PQ seit OpenSSH 9.0), oder stellen Sie einen PQ-Algorithmus an den Anfang:
+          `KexAlgorithms {ssh_pq_kex},curve25519-sha256`
+          Übernehmen: `sudo sshd -t && sudo systemctl reload ssh` (bei manchen Distributionen `sshd`). Lassen Sie die Sitzung offen und testen Sie aus einem anderen Terminal.
       generic:
         ja: "OpenSSH 10 以上（標準で mlkem768x25519-sha256）に更新するか、`KexAlgorithms` で PQ の方式を先頭にします。"
         en: "Update to OpenSSH 10 or later (mlkem768x25519-sha256 by default), or put a PQ algorithm first in `KexAlgorithms`."
+        de: "Aktualisieren Sie auf OpenSSH 10 oder neuer (standardmäßig mlkem768x25519-sha256), oder stellen Sie in `KexAlgorithms` einen PQ-Algorithmus an den Anfang."
     verify:
       ja: "`pqc-compass scan {scan_targets}` で SSH の鍵交換が L2 になること"
       en: "`pqc-compass scan {scan_targets}` shows L2 SSH key exchange"
+      de: "`pqc-compass scan {scan_targets}` zeigt L2-Schlüsselaustausch für SSH"
 
   # ------------------------------------------------------------------ hygiene
   restrict-tls-groups:
@@ -461,9 +604,11 @@ actions:
     title:
       ja: "使わない鍵交換の方式（ffdhe など）を外す"
       en: "Stop offering key-exchange groups you do not need (ffdhe, ...)"
+      de: "Nicht benötigte Gruppen für den Schlüsselaustausch nicht mehr anbieten (ffdhe, ...)"
     why:
       ja: "{algs} を提供しています。古典暗号の中でも重い方式で、最近のクライアントは使いません。提供する方式を絞ると、設定の見通しも良くなります。"
       en: "The server offers {algs}: heavy classical groups that current clients do not use. Offering fewer groups also makes the setup easier to reason about."
+      de: "Der Server bietet {algs} an: aufwendige klassische Gruppen, die aktuelle Clients nicht nutzen. Weniger Gruppen machen die Einrichtung außerdem leichter nachvollziehbar."
     variants:
       nginx:
         ja: |
@@ -474,15 +619,22 @@ actions:
           {prefix}In {where} (http block), list the groups explicitly:
           `ssl_ecdh_curve {groups};`
           Apply: `sudo nginx -t && sudo systemctl reload nginx`
+        de: |
+          {prefix}Führen Sie in {where} (http-Block) die Gruppen ausdrücklich auf:
+          `ssl_ecdh_curve {groups};`
+          Übernehmen: `sudo nginx -t && sudo systemctl reload nginx`
       generic:
         ja: "{prefix}TLS 設定の鍵交換の方式（groups / curves）を `{groups}` に絞ります。"
         en: "{prefix}Limit the TLS key-exchange groups/curves to `{groups}`."
+        de: "{prefix}Beschränken Sie die Gruppen/Kurven für den TLS-Schlüsselaustausch auf `{groups}`."
     after_upgrade:
       ja: "今の OpenSSL のまま方式を固定すると、アップグレード後も X25519MLKEM768 が使われなくなります。"
       en: "Pinning groups on the current OpenSSL would keep X25519MLKEM768 off even after the upgrade."
+      de: "Werden die Gruppen mit dem jetzigen OpenSSL festgelegt, bliebe X25519MLKEM768 auch nach dem Upgrade aus."
     verify:
       ja: "`pqc-compass scan {scan_targets}` で ffdhe が出ないこと"
       en: "`pqc-compass scan {scan_targets}` lists no ffdhe group"
+      de: "`pqc-compass scan {scan_targets}` zeigt keine ffdhe-Gruppe mehr"
 
   # -------------------------------------------------------------------- watch
   watch-pq-certificates:
@@ -491,9 +643,11 @@ actions:
     title:
       ja: "証明書の PQ 化に備える"
       en: "Get ready for PQ certificates"
+      de: "Auf PQ-Zertifikate vorbereiten"
     why:
       ja: "{where} の証明書は古典暗号（{algs}）です。署名が破られるのは量子計算機が実用になってからなので、鍵交換ほど急ぎません。"
       en: "The certificates on {where} are classical ({algs}). A signature only has to resist forgery once a quantum computer exists, so this is less urgent than key exchange."
+      de: "Die Zertifikate auf {where} sind klassisch ({algs}). Eine Signatur muss erst dann Fälschungen standhalten, wenn es einen Quantencomputer gibt; das ist daher weniger dringend als der Schlüsselaustausch."
     variants:
       generic:
         ja: |
@@ -502,9 +656,13 @@ actions:
         en: |
           For now, keep renewal automated (certbot or similar) so that switching is a configuration change when your CA offers ML-DSA (or composite) certificates.
           If you run your own CA (internal PKI), plan its move to ML-DSA first.
+        de: |
+          Halten Sie die Erneuerung vorerst automatisiert (certbot o. Ä.), damit der Wechsel nur eine Konfigurationsänderung ist, sobald Ihre CA ML-DSA-Zertifikate (oder zusammengesetzte) anbietet.
+          Wenn Sie eine eigene CA betreiben (interne PKI), planen Sie zuerst deren Umstieg auf ML-DSA.
     verify:
       ja: "認証局の対応状況を定期的に確認する"
       en: "Check your CA's PQ certificate support from time to time"
+      de: "Prüfen Sie von Zeit zu Zeit, ob Ihre CA PQ-Zertifikate unterstützt"
 
   watch-lattice-only:
     effort: medium
@@ -512,9 +670,11 @@ actions:
     title:
       ja: "格子暗号だけに頼らない備えをする"
       en: "Do not rely on lattices alone"
+      de: "Nicht allein auf Gitter setzen"
     why:
       ja: "PQ 対応済みの部分（{algs}）は、PQ 側がすべて格子暗号です。今の推奨構成ですが、構造化格子への長期的な信頼は2026年11月以降下がっています。"
       en: "Your PQ protection ({algs}) is lattice-based throughout. That is today's best practice, but long-term confidence in structured lattices has dropped since November 2026."
+      de: "Ihr PQ-Schutz ({algs}) beruht durchgehend auf Gittern. Das ist heute Stand der Technik, aber das langfristige Vertrauen in strukturierte Gitter ist seit November 2026 gesunken."
     variants:
       generic:
         ja: |
@@ -523,6 +683,10 @@ actions:
         en: |
           For traffic that must stay secret for 10+ years, and for long-lived roots of trust such as firmware signing, plan to add non-lattice schemes:
           hash-based signatures (LMS / XMSS / SLH-DSA) and non-lattice KEMs (HQC, Classic McEliece).
+        de: |
+          Für Verkehr, der 10 Jahre und länger geheim bleiben muss, und für langlebige Vertrauensanker wie die Firmware-Signatur planen Sie Verfahren ohne Gitter ein:
+          hashbasierte Signaturen (LMS / XMSS / SLH-DSA) und KEMs ohne Gitter (HQC, Classic McEliece).
     verify:
       ja: "PQC Compass で L3 が現れること"
       en: "PQC Compass starts reporting L3"
+      de: "PQC Compass meldet die ersten L3-Funde"

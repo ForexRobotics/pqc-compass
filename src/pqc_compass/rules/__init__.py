@@ -74,7 +74,7 @@ class RuleSet:
             seen.add(key)
             r = self.match(o)
             if r is None:
-                note = "未知の方式（ルール未定義）" if lang == "ja" else "unknown algorithm (no rule)"
+                note = _UNKNOWN.get(lang, _UNKNOWN["en"])
                 out.append(Finding(o, "INFO", "unknown", 0.0, note))
                 continue
             weight = self.role_weight.get(o.role, 1.0)
@@ -90,6 +90,9 @@ class RuleSet:
         out.sort(key=lambda f: (-f.score, f.observation.target, f.observation.algorithm))
         return out
 
+
+_UNKNOWN = {"ja": "未知の方式（ルール未定義）", "en": "unknown algorithm (no rule)",
+            "de": "unbekannter Algorithmus (keine Regel)"}
 
 # Roles that are recorded but not offered to anyone on the network.
 _NOT_EXPOSED = ("overridden", "unused", "local-only")

@@ -101,7 +101,7 @@ is scheduled after the OS upgrade, with `X25519MLKEM768` first. Upgrade advice
 only names releases whose OpenSSL/OpenSSH versions were verified on the
 distros' own packages in CI (see `rules/actions.yaml`).
 
-Options: `-f md|json|cbom`, `--lang auto|en|ja` (default: from the locale), `--exposure internet`,
+Options: `-f md|json|cbom`, `--lang auto|en|ja|de` (English, Japanese, German; default: from the locale), `--exposure internet`,
 `--data-lifetime long`, `--replaceability hard` (weight the priority score),
 `--delay` (seconds between probes, default 0.2).
 

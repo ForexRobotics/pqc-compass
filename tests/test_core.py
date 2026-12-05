@@ -262,7 +262,7 @@ def test_nginx_http_level_protocols_without_override_stay_l0(tmp_path: Path):
 
 def test_rule_texts_are_complete():
     # A bare comma inside a YAML flow mapping ({ja: ..., en: a, b}) silently
-    # splits the value and truncates the note. Every text must be ja/en only.
+    # splits the value and truncates the note. Every text must be ja/en/de only.
     from importlib import resources
 
     import yaml
@@ -273,8 +273,54 @@ def test_rule_texts_are_complete():
             text = rule.get(key)
             if text is None:
                 continue
-            assert set(text) == {"ja", "en"}, (rule["match"], key, text)
+            assert set(text) == {"ja", "en", "de"}, (rule["match"], key, text)
             assert all(isinstance(v, str) and v for v in text.values()), (rule["match"], key, text)
+
+
+def test_action_texts_have_every_language():
+    import re
+    from importlib import resources
+
+    import yaml
+
+    data = yaml.safe_load(resources.files("pqc_compass.rules").joinpath("actions.yaml").read_text("utf-8"))
+    texts = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            if "en" in node and "ja" in node:
+                texts.append((path, node))
+                return
+            for k, v in node.items():
+                walk(v, f"{path}/{k}")
+
+    walk(data, "")
+    assert len(texts) > 80
+    for path, node in texts:
+        assert set(node) == {"ja", "en", "de"}, path
+        assert all(isinstance(v, str) and v for v in node.values()), path
+        holes = {lang: set(re.findall(r"\{\w+\}", v)) for lang, v in node.items()}
+        assert holes["de"] == holes["en"], path       # every {placeholder} survives translation
+
+
+def test_german_reports():
+    from pqc_compass.cli import detect_lang
+    from pqc_compass.output import to_markdown, to_plan_markdown
+    from pqc_compass.plan import build_plan
+
+    assert detect_lang({"LANG": "de_DE.UTF-8"}) == "de"
+    assert detect_lang({"LANG": "fr_FR.UTF-8"}) == "en"
+    obs = [Observation("tls://example.com:443", "tls", "key-exchange", "x25519", "negotiated"),
+           Observation("tls://example.com:443", "tls", "protocol-version", "TLS1.0", "supported")]
+    findings = RuleSet.load().evaluate(obs, lang="de")
+    notes = {f.note for f in findings}
+    assert "nur klassischer Schlüsselaustausch (durch Quantencomputer angreifbar)" in notes
+    md = to_markdown(findings, posture(findings), [], lang="de")
+    assert "Kryptografie-Inventarbericht" in md and "Zusammenfassung" in md
+    actions = build_plan(findings, "de")
+    plan = to_plan_markdown(actions, findings, posture(findings), None, [], lang="de")
+    assert "TLS 1.0 und 1.1 abschalten" in plan and "Schritte" in plan
+    assert "{" not in plan                             # no unfilled placeholder
 
 
 def _write(root: Path, rel: str, text: str) -> Path:
