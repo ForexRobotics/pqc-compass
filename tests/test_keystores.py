@@ -68,7 +68,7 @@ def test_jks_key_entry_is_skipped():
 @pytest.fixture
 def pkcs12_mod():
     from cryptography.hazmat.primitives.serialization import PrivateFormat, pkcs12
-    if not hasattr(PrivateFormat.PKCS12, "encryption_builder"):
+    if not hasattr(getattr(PrivateFormat, "PKCS12", None), "encryption_builder"):
         pytest.skip("python-cryptography too old to write PKCS#12 test files")
     return pkcs12
 
