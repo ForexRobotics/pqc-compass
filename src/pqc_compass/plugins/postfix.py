@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 from ..model import KEX, PROTOCOL, Observation
-from .base import ParseResult, Plugin, canon_group, read, run_tool, split_list
+from .base import ParseResult, Plugin, canon_group, is_file, read, run_tool, split_list
 
 _KEYS = ["smtpd_tls_security_level", "smtpd_use_tls", "smtpd_tls_protocols",
          "tls_eecdh_auto_curves", "tls_ffdhe_auto_groups", "smtpd_tls_cert_file"]
@@ -101,7 +101,7 @@ def parse(paths: list[Path]) -> ParseResult:
             add(KEX, canon_group(group), key)
     cert = values.get("smtpd_tls_cert_file", "")
     # smtpd_tls_chain_files is not read: those files usually hold the private key too.
-    if cert and Path(cert).is_file():
+    if cert and is_file(cert):
         result.add_cert(cert, main)
     return result
 
