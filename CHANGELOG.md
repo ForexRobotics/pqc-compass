@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **VPN (#13).** New `local` plugins:
+  - `wireguard`: one finding per `[Peer]`. Curve25519 alone is L1; a peer with a
+    `PresharedKey` is L3 (wg(8): a symmetric key mixed in "for post-quantum
+    resistance"). Only the names of settings are read; no key value is kept.
+  - `strongswan`: IKEv2 key exchange from `proposals` / `esp_proposals`
+    (swanctl.conf) and `ike=` / `esp=` (ipsec.conf). `x25519-ke1_mlkem768`
+    (strongSwan 6.0, RFC 9370) is `x25519+mlkem768`, L2; `ppk_required`
+    (RFC 8784) adds `+ppk`, L3; MODP 768/1024/1536 and the subgroup groups are
+    L0 (RFC 8247 section 2.4). `secrets { }` is never read.
+  - `openvpn`: `tls-groups` / `ecdh-curve`, `tls-version-min`, `cert`; OpenSSL's
+    default groups when none are set.
+- `plan`: "Add a PresharedKey to WireGuard peers", "Add ML-KEM to IPsec key
+  exchange (strongSwan)", and OpenVPN variants of "Add X25519MLKEM768" and
+  "Disable TLS 1.0 and 1.1".
+- Rules can be limited to one protocol (`protocol:`), so WireGuard and
+  strongSwan get their own advice for x25519.
 - **German reports.** `--lang de` (or a `de_*` locale with `--lang auto`) writes
   the scan report and `plan` in German. Every rule note, recommendation and plan
   step in `default.yaml` / `actions.yaml` now has `de` beside `ja` and `en`; a

@@ -69,7 +69,7 @@ pqc-compass scan smtp://mx.example.com imap://mail.example.com mail.example.com:
 pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://cache.example.com:6379
 
 # this host: sshd / nginx / Apache / HAProxy / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
-# Redis / Valkey / OpenSSL config and library versions
+# Redis / Valkey / OpenVPN / strongSwan / WireGuard / OpenSSL config and library versions
 # (Ubuntu, Debian, Alpine and RHEL-family default paths)
 pqc-compass local
 pqc-compass local --root /mnt/image      # a mounted disk image or container rootfs

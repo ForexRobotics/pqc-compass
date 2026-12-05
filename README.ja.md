@@ -42,7 +42,7 @@ pqc-compass scan smtp://mx.example.com imap://mail.example.com mail.example.com:
 pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://cache.example.com:6379
 
 # このホストの設定（sshd / nginx / Apache / HAProxy / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
-# Redis / Valkey / OpenSSL）と、OpenSSL・OpenSSHのバージョン
+# Redis / Valkey / OpenVPN / strongSwan / WireGuard / OpenSSL）と、OpenSSL・OpenSSHのバージョン
 pqc-compass local
 pqc-compass local --root /mnt/image   # マウントしたディスクイメージやコンテナのルートを調べる
 

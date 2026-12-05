@@ -90,7 +90,8 @@ or a configuration manager. It never changes anything.
 - `src/pqc_compass/probes/certs.py`: X.509 description (key type and size,
   signature algorithm, PQ OIDs) and certificate file scanning.
 - `src/pqc_compass/plugins/`: one module per service (`sshd`, `nginx`, `apache`,
-  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, ...), each defining `PLUGIN = Plugin(...)` and found
+  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, `postgresql`, `mysql`, `redis`, `openvpn`, `strongswan`,
+  `wireguard`, ...), each defining `PLUGIN = Plugin(...)` and found
   automatically. `plugins/base.py` has the `Plugin` fields and shared helpers
   (TLS directive parser, include tracing). Default paths cover Ubuntu/Debian,
   Alpine and RHEL.
