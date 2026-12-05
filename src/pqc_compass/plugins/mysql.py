@@ -20,7 +20,7 @@ import shutil
 from pathlib import Path
 
 from ..model import KEX, PROTOCOL, Observation
-from .base import ParseResult, Plugin, loopback_only, mark_local_only, read, run_tool, split_list
+from .base import ParseResult, Plugin, is_file, loopback_only, mark_local_only, read, run_tool, split_list
 
 MYSQL_GROUPS = ["secp256r1", "secp384r1", "secp521r1"]   # observed, see module docstring
 _KEYS = {"ssl", "tls_version", "ssl_cert", "bind_address", "datadir", "require_secure_transport"}
@@ -76,9 +76,12 @@ def parse(paths: list[Path]) -> ParseResult:
     main = next((p for p in paths if p.name in ("my.cnf", "mariadb.cnf")), paths[0])
     server = shutil.which("mariadbd") or shutil.which("mysqld")
     flavour = "mariadb" if server and "mariadb" in server else "mysql"
+    here = str(main).startswith(("/etc/mysql/", "/etc/my.cnf"))
+    if here and not server:
+        return result            # option files left behind, or a client only: no server here
     explicit = _from_files(paths)
     values = None
-    if server and str(main).startswith(("/etc/mysql/", "/etc/my.cnf")):
+    if server and here:
         out = run_tool([server, "--verbose", "--help"], timeout=15)
         values = _from_help(out) if out else None
     if values is None:
@@ -108,8 +111,8 @@ def parse(paths: list[Path]) -> ParseResult:
         cert = values.get("ssl_cert") or ""
         if not cert and values.get("datadir"):
             auto = Path(values["datadir"]) / "server-cert.pem"   # MySQL's auto-generated certificate
-            cert = str(auto) if auto.is_file() else ""
-        if cert and Path(cert).is_file():
+            cert = str(auto) if is_file(auto) else ""
+        if cert and is_file(cert):
             result.add_cert(cert, main)
     bind = values.get("bind_address", "")
     if bind and loopback_only(bind.split(",")):

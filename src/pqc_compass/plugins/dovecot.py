@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 from ..model import KEX, PROTOCOL, Observation
-from .base import ParseResult, Plugin, canon_group, lines, run_tool, split_list, versions_from
+from .base import ParseResult, Plugin, canon_group, is_file, lines, run_tool, split_list, versions_from
 
 _KEYS = ["ssl", "ssl_min_protocol", "ssl_curve_list", "ssl_cert", "ssl_server_cert_file"]
 _SETTING = re.compile(r"^([a-z_]+)\s*=\s*(.*)$")
@@ -68,7 +68,7 @@ def parse(paths: list[Path]) -> ParseResult:
     for group in split_list(values.get("ssl_curve_list", ""), ":,"):
         add(KEX, canon_group(group), "ssl_curve_list")
     cert = (values.get("ssl_server_cert_file") or values.get("ssl_cert", "")).lstrip("<").strip()
-    if cert and Path(cert).is_file():
+    if cert and is_file(cert):
         result.add_cert(cert, main)
     return result
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from ..model import KEX, Observation
@@ -103,7 +104,11 @@ def scan_local(root: str = "", include_libraries: bool = True) -> list[Observati
     for plugin in discover():
         found = files(plugin.paths, root)
         active = follow_includes(plugin, root)
-        result = plugin.parse(found)
+        try:
+            result = plugin.parse(found)
+        except OSError as e:     # an unreadable file must not end the whole scan
+            print(f"pqc-compass: {plugin.name}: {e}", file=sys.stderr)
+            continue
         if active is not None:
             loaded |= active
             checked |= {str(p.resolve()) for p in found}

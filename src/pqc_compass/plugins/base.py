@@ -60,12 +60,21 @@ class Plugin:
 
 # --- helpers ---------------------------------------------------------------------
 
+
+def is_file(path) -> bool:
+    """Path.is_file() that answers False, not PermissionError, for a file in a
+    directory we may not enter (/var/lib/mysql, /var/lib/postgresql are 0700)."""
+    try:
+        return Path(path).is_file()
+    except OSError:
+        return False
+
 def files(patterns: list[str], root: str = "") -> list[Path]:
     seen: dict[str, Path] = {}
     for pat in patterns:
         for p in glob.glob(root + pat, recursive=True):
             pp = Path(p)
-            if pp.is_file():
+            if is_file(pp):
                 seen[str(pp.resolve())] = pp
     return sorted(seen.values())
 
@@ -155,7 +164,7 @@ def tls_directives(paths: list[Path], product: str, directives: list[tuple[re.Pa
                                                {**d, "directive": "MinProtocol"}))
                 elif kind == "cert":
                     cert = val.strip("\"'")
-                    if Path(cert).is_file():
+                    if is_file(cert):
                         result.add_cert(cert, p)
                 break
     return result
@@ -169,7 +178,7 @@ def follow_includes(plugin: Plugin, root: str = "") -> set[str] | None:
     """
     if plugin.include is None or not plugin.entry:
         return None
-    entry = next((e for e in plugin.entry if Path(root + e).is_file()), None)
+    entry = next((e for e in plugin.entry if is_file(root + e)), None)
     if entry is None:
         return None
     base = str(Path(entry).parent)
@@ -178,7 +187,7 @@ def follow_includes(plugin: Plugin, root: str = "") -> set[str] | None:
     while queue:
         p = queue.pop()
         key = str(p.resolve())
-        if key in seen or not p.is_file():
+        if key in seen or not is_file(p):
             continue
         seen.add(key)
         for _n, line in lines(p):
@@ -196,7 +205,7 @@ def follow_includes(plugin: Plugin, root: str = "") -> set[str] | None:
             for hit in sorted(glob.glob(root + pattern)):
                 hp = Path(hit)
                 if hp.is_dir():  # Apache: including a directory loads every file in it
-                    queue += [c for c in sorted(hp.rglob("*")) if c.is_file()]
+                    queue += [c for c in sorted(hp.rglob("*")) if is_file(c)]
                 else:
                     queue.append(hp)
     return seen

@@ -16,7 +16,16 @@ import re
 from pathlib import Path
 
 from ..model import KEX, PROTOCOL, Observation
-from .base import ParseResult, Plugin, canon_group, lines, loopback_only, mark_local_only, versions_from
+from .base import (
+    ParseResult,
+    Plugin,
+    canon_group,
+    is_file,
+    lines,
+    loopback_only,
+    mark_local_only,
+    versions_from,
+)
 
 # major version -> built-in defaults (upstream; distros may set ssl = on in the file)
 DEFAULTS: dict[int, dict[str, str]] = {
@@ -49,7 +58,7 @@ def _read(path: Path, values: dict[str, str], depth: int = 0) -> None:
         key, val = m.group(1), _value(m.group(2))
         if key in ("include", "include_if_exists"):
             target = Path(val) if val.startswith("/") else path.parent / val
-            if target.is_file():
+            if is_file(target):
                 _read(target, values, depth + 1)
         elif key == "include_dir":
             d = Path(val) if val.startswith("/") else path.parent / val
@@ -65,7 +74,7 @@ def major_version(main: Path, values: dict[str, str]) -> int | None:
         return int(m.group(1))
     for d in (Path(values.get("data_directory", "")), main.parent):
         ver = d / "PG_VERSION"
-        if ver.is_file():
+        if is_file(ver):
             try:
                 return int(ver.read_text().strip().split(".")[0])
             except ValueError:
@@ -106,7 +115,7 @@ def parse(paths: list[Path]) -> ParseResult:
             cert = values.get("ssl_cert_file", "")
             if cert and not cert.startswith("/") and values.get("data_directory"):
                 cert = str(Path(values["data_directory"]) / cert)
-            if cert and Path(cert).is_file():
+            if cert and is_file(cert):
                 result.add_cert(cert, main)
         listen = values.get("listen_addresses", "")
         if listen and loopback_only([a for a in listen.split(",")]):

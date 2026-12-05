@@ -17,7 +17,7 @@ from pqc_compass.rules import RuleSet
 RULES = RuleSet.load()
 
 
-def serve_once(replies: list[bytes], reads: list[int]) -> tuple[int, list[bytes]]:
+def serve_once(replies: list[bytes], reads: list[int]) -> tuple[int, list[bytes], threading.Thread]:
     """Fake server: for each step send replies[i] (if any), then read reads[i] bytes."""
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))
@@ -40,27 +40,31 @@ def serve_once(replies: list[bytes], reads: list[int]) -> tuple[int, list[bytes]
                     got.append(buf)
         srv.close()
 
-    threading.Thread(target=run, daemon=True).start()
-    return srv.getsockname()[1], got
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return srv.getsockname()[1], got, t
 
 
-def talk(port, dialect):
-    with socket.create_connection(("127.0.0.1", port), timeout=3) as s:
-        dialect(s)
+def talk(port, dialect, server):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as s:
+            dialect(s)
+    finally:
+        server.join(3)          # let the fake server finish recording what it read
 
 
 # --- probes --------------------------------------------------------------------------
 
 def test_postgres_sslrequest():
-    port, got = serve_once([b"", b"S"], [8, 0])
-    talk(port, starttls.postgres)
+    port, got, srv = serve_once([b"", b"S"], [8, 0])
+    talk(port, starttls.postgres, srv)
     assert got == [struct.pack("!II", 8, 80877103)]
 
 
 def test_postgres_without_tls():
-    port, _ = serve_once([b"", b"N"], [8, 0])
+    port, _, srv = serve_once([b"", b"N"], [8, 0])
     with pytest.raises(starttls.StartTLSError, match="does not accept TLS"):
-        talk(port, starttls.postgres)
+        talk(port, starttls.postgres, srv)
 
 
 def _mysql_greeting(caps: int) -> bytes:
@@ -70,8 +74,8 @@ def _mysql_greeting(caps: int) -> bytes:
 
 
 def test_mysql_ssl_request():
-    port, got = serve_once([_mysql_greeting(0x0000_8a0d)], [36])
-    talk(port, starttls.mysql)
+    port, got, srv = serve_once([_mysql_greeting(0x0000_8a0d)], [36])
+    talk(port, starttls.mysql, srv)
     packet = got[0]
     assert int.from_bytes(packet[:3], "little") == 32 and packet[3] == 1   # length, sequence id
     flags = struct.unpack("<I", packet[4:8])[0]
@@ -80,9 +84,9 @@ def test_mysql_ssl_request():
 
 
 def test_mysql_without_tls():
-    port, _ = serve_once([_mysql_greeting(0x0000_820d)], [0])
+    port, _, srv = serve_once([_mysql_greeting(0x0000_820d)], [0])
     with pytest.raises(starttls.StartTLSError, match="no CLIENT_SSL"):
-        talk(port, starttls.mysql)
+        talk(port, starttls.mysql, srv)
 
 
 @pytest.mark.parametrize("spec,expected", [

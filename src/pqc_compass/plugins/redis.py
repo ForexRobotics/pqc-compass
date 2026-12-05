@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..model import PROTOCOL, Observation
-from .base import PROTO_NAMES, ParseResult, Plugin, lines, loopback_only, mark_local_only
+from .base import PROTO_NAMES, ParseResult, Plugin, is_file, lines, loopback_only, mark_local_only
 
 _DEFAULT_PROTOCOLS = "TLSv1.2 TLSv1.3"
 
@@ -24,7 +24,7 @@ def _read(path: Path, values: dict[str, str], depth: int = 0) -> None:
         key, val = key.lower(), val.strip().strip("\"'")
         if key == "include" and depth < 5:
             inc = Path(val)
-            if inc.is_file():
+            if is_file(inc):
                 _read(inc, values, depth + 1)
         elif key:
             values[key] = val
@@ -56,7 +56,7 @@ def parse(paths: list[Path]) -> ParseResult:
                 if name:
                     add(name, "tls-protocols")
             cert = values.get("tls-cert-file", "")
-            if cert and Path(cert).is_file():
+            if cert and is_file(cert):
                 result.add_cert(cert, conf)
         bind = values.get("bind", "")
         if bind and loopback_only(bind.split()):
