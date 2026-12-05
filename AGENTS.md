@@ -49,7 +49,9 @@ or a configuration manager. It never changes anything.
 ## Hard rules (non-negotiable: a PR that breaks these will be rejected)
 
 1. **Observe handshakes only.** Network probes may send only what an ordinary
-   client sends during a handshake: TLS ClientHello, SSH version banner. Never
+   client sends during a handshake: TLS ClientHello, SSH version banner, and
+   for mail the plaintext STARTTLS opening (`EHLO` + `STARTTLS`, `a1 STARTTLS`,
+   `STLS`). Never
    complete authentication, send exploit payloads, brute-force, fuzz, or
    simulate downgrade or denial-of-service attacks.
 2. **Only the targets the user names.** No CIDR expansion, port sweeps or
@@ -79,12 +81,14 @@ or a configuration manager. It never changes anything.
   (what the rules made of it).
 - `src/pqc_compass/probes/tls.py`: raw ClientHello builder and
   ServerHello/HelloRetryRequest parser. One group per probe, empty `key_share`.
+- `src/pqc_compass/probes/starttls.py`: the SMTP/IMAP/POP3 STARTTLS exchange
+  that precedes a ClientHello on mail ports.
 - `src/pqc_compass/probes/ssh.py`: banner exchange and KEXINIT parser, plus
   the OpenSSH 10 client order used to work out the negotiated KEX.
 - `src/pqc_compass/probes/certs.py`: X.509 description (key type and size,
   signature algorithm, PQ OIDs) and certificate file scanning.
 - `src/pqc_compass/plugins/`: one module per service (`sshd`, `nginx`, `apache`,
-  `haproxy`, `openssl_cnf`, ...), each defining `PLUGIN = Plugin(...)` and found
+  `haproxy`, `openssl_cnf`, `postfix`, `dovecot`, ...), each defining `PLUGIN = Plugin(...)` and found
   automatically. `plugins/base.py` has the `Plugin` fields and shared helpers
   (TLS directive parser, include tracing). Default paths cover Ubuntu/Debian,
   Alpine and RHEL.
@@ -102,7 +106,8 @@ or a configuration manager. It never changes anything.
 - `src/pqc_compass/output/`: JSON, CycloneDX 1.6 CBOM, Markdown (en/ja), plan.
 - `src/pqc_compass/cli.py`: `scan`, `local`, `files`.
 - `tests/servers/tls/main.go`: a Go TLS test server (hybrid / classic /
-  TLS 1.2-only) used by `ci/integration.sh`.
+  TLS 1.2-only) used by `ci/integration.sh`. `ci/integration-mail.sh` runs stock
+  Postfix and Dovecot and re-checks the facts the mail advice rests on.
 
 ## Your workflow
 

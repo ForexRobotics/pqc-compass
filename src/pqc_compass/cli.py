@@ -26,9 +26,25 @@ from .rules import RuleSet, posture
 
 SSH_PORTS = {22, 2222, 22222}
 
+# scheme -> (default port, STARTTLS dialect or None for TLS from the first byte)
+SCHEMES: dict[str, tuple[int, str | None]] = {
+    "tls": (443, None),
+    "smtp": (25, "smtp"), "submission": (587, "smtp"), "smtps": (465, None),
+    "imap": (143, "imap"), "imaps": (993, None),
+    "pop3": (110, "pop3"), "pop3s": (995, None),
+}
+_SCHEME_BY_PORT = {25: "smtp", 587: "submission", 465: "smtps", 143: "imap", 993: "imaps",
+                   110: "pop3", 995: "pop3s"}
+
 
 def parse_target(spec: str) -> tuple[str, str, int]:
-    """Return (scheme, host, port).  Accepts tls://h:p, ssh://h:p, h:p, h, [v6]:p."""
+    """Return (scheme, host, port).
+
+    Accepts host, host:port, [v6]:port and scheme://host[:port] with scheme
+    tls (https), ssh, smtp, submission, smtps, imap, imaps, pop3, pop3s.
+    Without a scheme, the port decides: 22 SSH, 25/587/143/110 STARTTLS,
+    465/993/995 mail over TLS, anything else TLS.
+    """
     scheme = None
     if "://" in spec:
         scheme, spec = spec.split("://", 1)
@@ -45,11 +61,11 @@ def parse_target(spec: str) -> tuple[str, str, int]:
     else:
         host, port = spec, None
     if scheme is None:
-        scheme = "ssh" if port in SSH_PORTS else "tls"
-    if port is None:
-        port = 22 if scheme == "ssh" else 443
-    if scheme not in ("tls", "ssh"):
+        scheme = "ssh" if port in SSH_PORTS else _SCHEME_BY_PORT.get(port or 443, "tls")
+    if scheme != "ssh" and scheme not in SCHEMES:
         raise ValueError(f"unsupported scheme: {scheme}")
+    if port is None:
+        port = 22 if scheme == "ssh" else SCHEMES[scheme][0]
     return scheme, host, port
 
 
@@ -66,8 +82,9 @@ def _collect_network(targets: list[str], args) -> tuple[list[Observation], list[
             continue
         if not args.quiet:
             print(f"[*] {scheme}://{host}:{port}", file=sys.stderr)
-        if scheme == "tls":
-            rep = tls.probe_tls(host, port, timeout=args.timeout, delay=args.delay)
+        if scheme in SCHEMES:
+            rep = tls.probe_tls(host, port, timeout=args.timeout, delay=args.delay,
+                                scheme=scheme, starttls=SCHEMES[scheme][1])
             obs += tls.observations(rep)
             errors += [f"{rep.target}: {e}" for e in rep.errors]
         else:

@@ -18,9 +18,14 @@ import yaml
 
 from .model import LEVEL_ORDER, Finding
 
-TLS_SERVERS = {"nginx", "apache", "haproxy"}
+TLS_SERVERS = {"nginx", "apache", "haproxy", "postfix", "dovecot"}
 ACTIVE = {"negotiated", "in-use", "configured", "default"}
 EFFORT_WEIGHT = {"low": 1.3, "medium": 1.0, "high": 0.8}
+# network scheme -> the local service that answers on it
+_SCHEME_OWNER = {"smtp": "postfix", "submission": "postfix", "smtps": "postfix",
+                 "imap": "dovecot", "imaps": "dovecot", "pop3": "dovecot", "pop3s": "dovecot"}
+_SERVICE_NAMES = {"nginx": "nginx", "apache": "Apache", "openssl": "openssl.cnf",
+                  "postfix": "Postfix", "dovecot": "Dovecot"}
 
 
 class _Keep(dict):
@@ -137,7 +142,8 @@ def _algs(findings: list[Finding]) -> str:
 
 def _scan_targets(findings: list[Finding], lang: str) -> str:
     nets = sorted({f.observation.target for f in findings
-                   if f.observation.target.startswith(("tls://", "ssh://"))})
+                   if "://" in f.observation.target
+                   and not f.observation.target.startswith(("file://", "host://"))})
     if not nets:
         return "<自分のドメイン>" if lang == "ja" else "<your-domain>"
     return " ".join(t.replace("tls://", "").replace(":443", "") if t.startswith("tls://") else t
@@ -198,10 +204,12 @@ class Planner:
     # actions --------------------------------------------------------------------
     def build(self) -> list[Action]:
         actions: list[Action] = []
+        actions += self._plaintext()
         actions += self._legacy_tls()
         actions += self._weak_ssh()
         actions += self._weak_certs()
         upgrade = self._tls_pq(actions)
+        actions += self._postfix_pq(upgrade)
         actions += self._ssh_pq(upgrade)
         actions += self._restrict_groups(upgrade)
         actions += self._watch()
@@ -215,18 +223,42 @@ class Planner:
         watches = sorted((a for a in actions if a.kind == "watch"), key=lambda a: -a.score)
         return fixes + watches
 
+    def _plaintext(self) -> list[Action]:
+        fs = self._select(categories={"protocol-version"}, algorithm="plaintext", roles=ACTIVE)
+        out = []
+        for product in sorted({f.observation.protocol for f in fs}):
+            group = [f for f in fs if f.observation.protocol == product]
+            out.append(self._make("enable-tls", product if product in ("postfix", "dovecot") else "generic",
+                                  group, {}))
+        return out
+
     def _legacy_tls(self) -> list[Action]:
-        fs = self._select(levels={"L0"}, categories={"protocol-version"},
-                          roles=ACTIVE | {"supported", "overridden"})
+        fs = [f for f in self._select(levels={"L0"}, categories={"protocol-version"},
+                                      roles=ACTIVE | {"supported", "overridden"})
+              if f.observation.algorithm != "plaintext"]
         out = []
         by_variant: dict[str, list[Finding]] = {}
+        variants = ("nginx", "apache", "openssl", "postfix", "dovecot")
         for f in fs:
             p = f.observation.protocol
-            by_variant.setdefault(p if p in ("nginx", "apache", "openssl") else "generic", []).append(f)
+            by_variant.setdefault(p if p in variants else "generic", []).append(f)
+        # A network finding on a mail port belongs to the local mail server's action,
+        # when this host's configuration was scanned too.
+        for f in list(by_variant.get("generic", [])):
+            scheme = f.observation.target.split("://", 1)[0]
+            owner = _SCHEME_OWNER.get(scheme)
+            if owner in by_variant:
+                by_variant["generic"].remove(f)
+                by_variant[owner].append(f)
+        if not by_variant.get("generic"):
+            by_variant.pop("generic", None)
         for variant, group in by_variant.items():
             all_overridden = all(f.observation.role == "overridden" for f in group)
-            out.append(self._make("disable-legacy-tls", variant, group, {},
-                                  why_key="why_overridden" if all_overridden else "why"))
+            action = self._make("disable-legacy-tls", variant, group, {},
+                                why_key="why_overridden" if all_overridden else "why")
+            if len(by_variant) > 1 and variant in _SERVICE_NAMES:
+                action.title += f" ({_SERVICE_NAMES[variant]})"
+            out.append(action)
         return out
 
     def _weak_ssh(self) -> list[Action]:
@@ -299,6 +331,24 @@ class Planner:
         }
         return self._make("os-upgrade-for-pq", variant, fs, values)
 
+    def _postfix_pq(self, upgrade: Action | None) -> list[Action]:
+        """Postfix pins its own classical curve list, so OpenSSL 3.5 alone is not enough."""
+        local = self._select(levels={"L1"}, categories={"key-exchange"},
+                             roles={"default", "configured"}, protocols={"postfix"})
+        if not local or any(f.level in ("L2", "L3") for f in self._select(
+                categories={"key-exchange"}, protocols={"postfix"})):
+            return []
+        smtp = [f for f in self._select(levels={"L1"}, categories={"key-exchange"}, roles={"negotiated"},
+                                        protocols={"tls"})
+                if f.observation.target.startswith(("smtp://", "submission://", "smtps://"))]
+        values = {}
+        if upgrade is not None:
+            values["prefix"] = self.cat.t(self.cat.actions["postfix-pq-curves"]["after_upgrade"]) + "\n"
+        action = self._make("postfix-pq-curves", "generic", local + smtp, values)
+        if upgrade is not None:
+            action.order_after = upgrade.id
+        return [action]
+
     def _ssh_pq(self, upgrade: Action | None) -> list[Action]:
         fs = self._select(levels={"L1"}, categories={"key-exchange"},
                           roles={"negotiated", "default", "configured"}, protocols={"ssh", "sshd"})
@@ -315,8 +365,10 @@ class Planner:
         return [self._make("ssh-pq-kex", "generic", fs, {"kex": _algs(fs)})]
 
     def _restrict_groups(self, upgrade: Action | None) -> list[Action]:
-        fs = self._select(categories={"key-exchange"}, protocols={"tls"},
-                          algorithm=r"ffdhe\d+", roles={"supported", "negotiated"})
+        # HTTPS endpoints only: on mail ports the groups come from Postfix/Dovecot settings.
+        fs = [f for f in self._select(categories={"key-exchange"}, protocols={"tls"},
+                                      algorithm=r"ffdhe\d+", roles={"supported", "negotiated"})
+              if f.observation.target.startswith("tls://")]
         if not fs:
             return []
         nginx = sorted({f.observation.target for f in self.findings

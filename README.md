@@ -62,7 +62,10 @@ distro (Alpine: `apk add py3-cryptography py3-yaml`).
 pqc-compass scan example.com mail.example.com:465 ssh://10.0.0.5:22
 pqc-compass scan -T targets.txt -f cbom -o cbom.json
 
-# this host: sshd / nginx / Apache / HAProxy / OpenSSL config and library versions
+# mail: STARTTLS on 25/587/143/110, implicit TLS on 465/993/995 (picked by port)
+pqc-compass scan smtp://mx.example.com imap://mail.example.com mail.example.com:995
+
+# this host: sshd / nginx / Apache / HAProxy / Postfix / Dovecot / OpenSSL config and library versions
 # (Ubuntu, Debian, Alpine and RHEL-family default paths)
 pqc-compass local
 pqc-compass local --root /mnt/image      # a mounted disk image or container rootfs

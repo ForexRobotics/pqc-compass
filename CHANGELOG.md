@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Mail (#5, #6).** `scan` speaks STARTTLS for `smtp://` (25), `submission://`
+  (587), `imap://` (143) and `pop3://` (110), and implicit TLS for `smtps://`,
+  `imaps://`, `pop3s://`; well-known ports pick the scheme. New `postfix` and
+  `dovecot` plugins ask `postconf` / `doveconf` for effective values (defaults
+  included) on the host, or read the files under `--root`. TLS switched off is
+  the new L0 `plaintext`.
+- **Postfix needs its own step, verified in CI.** Postfix pins its own curve list
+  (`tls_eecdh_auto_curves`), so on Ubuntu 26.04 (Postfix 3.10.6, OpenSSL 3.5.5)
+  SMTP still negotiates x25519 while Dovecot gets X25519MLKEM768 by default.
+  `plan` adds "Add X25519MLKEM768 to Postfix"; the new `integration-mail` CI job
+  proves it makes SMTP negotiate X25519MLKEM768 on OpenSSL 3.5 and is harmless
+  on 3.0. The OS-upgrade step no longer implies every TLS service turns PQ.
+- `plan`: "Turn TLS on", Postfix/Dovecot variants for TLS 1.0/1.1 (spelling out
+  the port-25 opportunistic-TLS trade-off), network findings on mail ports merged
+  into the local service's action, and scan targets of any scheme in checks.
+- A server that closes the connection after a ClientHello without an alert
+  (Dovecot does) counts as "group not supported", not as a scan error.
+
 - **Service plugins (#9).** Each service `local` understands is now one module in
   `src/pqc_compass/plugins/`, found automatically: `sshd`, `nginx`, `apache`,
   `haproxy`, `openssl_cnf`. A plugin declares its default paths, its main config

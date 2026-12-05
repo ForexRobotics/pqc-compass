@@ -70,6 +70,26 @@ actions:
           In {where}, change the line to:
           `SSLProtocol -all +TLSv1.2 +TLSv1.3`
           Apply: `sudo apachectl configtest && sudo systemctl reload apache2` (`httpd` on RHEL)
+      postfix:
+        ja: |
+          {where} に設定します（Postfix 3.6 以上の書き方）。
+          `smtpd_tls_mandatory_protocols = >=TLSv1.2`（TLS を必須にしている受付、たとえば submission 用）
+          `smtpd_tls_protocols = >=TLSv1.2`（25番ポートの任意TLS）
+          25番ポートで TLS 1.0/1.1 を外すと、それしか話せない送信元は TLS を使わず平文で送ってくるようになります。外すかどうかは運用方針で決めてください。
+          反映：`sudo postfix reload`
+        en: |
+          In {where} (Postfix 3.6+ syntax):
+          `smtpd_tls_mandatory_protocols = >=TLSv1.2` (where TLS is required, e.g. submission)
+          `smtpd_tls_protocols = >=TLSv1.2` (opportunistic TLS on port 25)
+          On port 25, senders that only speak TLS 1.0/1.1 will then send in plaintext instead; decide by your own policy.
+          Apply: `sudo postfix reload`
+      dovecot:
+        ja: |
+          `/etc/dovecot/conf.d/10-ssl.conf` に `ssl_min_protocol = TLSv1.2` を設定します。
+          反映：`sudo doveadm reload`
+        en: |
+          In `/etc/dovecot/conf.d/10-ssl.conf`, set `ssl_min_protocol = TLSv1.2`.
+          Apply: `sudo doveadm reload`
       openssl:
         ja: |
           {where} の `MinProtocol` を `TLSv1.2` にします。この設定を読むすべてのプログラムに効くので、影響範囲を確認してから変更してください。
@@ -81,6 +101,43 @@ actions:
     verify:
       ja: "`pqc-compass scan {scan_targets}` で TLS1.0 / TLS1.1 が出ないこと"
       en: "`pqc-compass scan {scan_targets}` no longer lists TLS1.0 / TLS1.1"
+
+  enable-tls:
+    effort: low
+    risk: low
+    title:
+      ja: "TLS を有効にする"
+      en: "Turn TLS on"
+    why:
+      ja: "{where} は TLS を使わない設定です。メールやパスワードが平文で流れ、量子計算機を待たずに読めてしまいます。"
+      en: "{where} runs without TLS: mail and passwords cross the network in plaintext, readable today, no quantum computer needed."
+    variants:
+      postfix:
+        ja: |
+          `/etc/postfix/main.cf` で TLS を有効にし、証明書を指定します。
+          `smtpd_tls_security_level = may`
+          `smtpd_tls_cert_file = /etc/letsencrypt/live/<ドメイン>/fullchain.pem`
+          `smtpd_tls_key_file = /etc/letsencrypt/live/<ドメイン>/privkey.pem`
+          反映：`sudo postfix reload`
+        en: |
+          In `/etc/postfix/main.cf`, turn TLS on and point it at your certificate:
+          `smtpd_tls_security_level = may`
+          `smtpd_tls_cert_file = /etc/letsencrypt/live/<domain>/fullchain.pem`
+          `smtpd_tls_key_file = /etc/letsencrypt/live/<domain>/privkey.pem`
+          Apply: `sudo postfix reload`
+      dovecot:
+        ja: |
+          `/etc/dovecot/conf.d/10-ssl.conf` で `ssl = required`（または `yes`）にし、`ssl_cert` / `ssl_key` を指定します。
+          反映：`sudo doveadm reload`
+        en: |
+          In `/etc/dovecot/conf.d/10-ssl.conf`, set `ssl = required` (or `yes`) and `ssl_cert` / `ssl_key`.
+          Apply: `sudo doveadm reload`
+      generic:
+        ja: "{where} で TLS を有効にします。"
+        en: "Turn TLS on for {where}."
+    verify:
+      ja: "`pqc-compass scan {scan_targets}` で TLS の結果が出ること"
+      en: "`pqc-compass scan {scan_targets}` shows TLS results"
 
   disable-weak-ssh:
     effort: low
@@ -141,10 +198,10 @@ actions:
     why:
       ja: |
         このサーバーの OpenSSL {openssl_from} は ML-KEM に対応していないため、Webサーバーは古典暗号の鍵交換（{kex}）しか使えません。今の通信は「記録して後で解読」される対象です。
-        {os_to} には OpenSSL {openssl_to} と OpenSSH {openssh_to} が入っていて、設定を変えなくても TLS は X25519MLKEM768、SSH は mlkem768x25519-sha256 になります。
+        {os_to} には OpenSSL {openssl_to} と OpenSSH {openssh_to} が入っていて、OpenSSL の標準の方式に従うサービス（nginx、Apache、Dovecot など）は設定を変えなくても X25519MLKEM768 に、SSH は mlkem768x25519-sha256 になります。
       en: |
         OpenSSL {openssl_from} on this host has no ML-KEM, so the web server can only use classical key exchange ({kex}). Traffic today can be recorded and decrypted later.
-        {os_to} ships OpenSSL {openssl_to} and OpenSSH {openssh_to}: TLS then negotiates X25519MLKEM768 and SSH mlkem768x25519-sha256 without any configuration change.
+        {os_to} ships OpenSSL {openssl_to} and OpenSSH {openssh_to}: services that follow OpenSSL's default groups (nginx, Apache, Dovecot, ...) then negotiate X25519MLKEM768, and SSH mlkem768x25519-sha256, without any configuration change.
     variants:
       ubuntu:
         ja: |
@@ -224,6 +281,34 @@ actions:
     verify:
       ja: "`pqc-compass scan {scan_targets}` で X25519MLKEM768 が negotiated になること"
       en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 as negotiated"
+
+  postfix-pq-curves:
+    effort: low
+    risk: low
+    title:
+      ja: "Postfix の鍵交換に X25519MLKEM768 を加える"
+      en: "Add X25519MLKEM768 to Postfix"
+    why:
+      ja: "Postfix は OpenSSL の標準ではなく、自前の方式のリスト（tls_eecdh_auto_curves）を使います。そのため Ubuntu 26.04（Postfix 3.10.6、OpenSSL 3.5.5）でも、そのままでは SMTP は古典暗号の x25519 のままです。リストの先頭に X25519MLKEM768 を加えると、X25519MLKEM768 が使われることを PQC Compass のCIで確認しています。"
+      en: "Postfix uses its own curve list (tls_eecdh_auto_curves), not OpenSSL's default, so even on Ubuntu 26.04 (Postfix 3.10.6, OpenSSL 3.5.5) SMTP stays on classical x25519. With X25519MLKEM768 first in that list it negotiates X25519MLKEM768; PQC Compass's CI checks this."
+    variants:
+      generic:
+        ja: |
+          {prefix}`/etc/postfix/main.cf` に設定します。
+          `tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1 secp384r1`
+          反映：`sudo postfix reload`
+          OpenSSL 3.5 未満では X25519MLKEM768 は無視され、x25519 のまま動き続けます（害はありませんが、効果もありません）。
+        en: |
+          {prefix}In `/etc/postfix/main.cf`, set:
+          `tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1 secp384r1`
+          Apply: `sudo postfix reload`
+          Below OpenSSL 3.5 the X25519MLKEM768 entry is skipped and Postfix keeps using x25519 (harmless, but no effect).
+    after_upgrade:
+      ja: "OpenSSL 3.5 になってから効果が出ます。"
+      en: "This takes effect once OpenSSL is 3.5 or later."
+    verify:
+      ja: "`pqc-compass scan {scan_targets}` で SMTP の X25519MLKEM768 が negotiated になること"
+      en: "`pqc-compass scan {scan_targets}` shows X25519MLKEM768 negotiated on SMTP"
 
   remote-tls-pq:
     effort: medium

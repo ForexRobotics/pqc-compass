@@ -108,6 +108,12 @@ rules:
     note: {ja: OSとリリース（対応手順の出し分けに使う）, en: operating system and release (used by `plan`)}
 
   # ---------------------------------------------------------------- protocol versions
+  - match: 'plaintext'
+    category: protocol-version
+    level: L0
+    family: protocol
+    note: {ja: TLSが無効（通信が暗号化されない）, en: TLS is turned off (traffic is not encrypted)}
+    recommendation: {ja: TLSを有効にする, en: turn TLS on}
   - match: '(TLS1\.0|TLS1\.1|SSLv[23])'
     category: protocol-version
     level: L0
