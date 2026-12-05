@@ -103,7 +103,8 @@ distros' own packages in CI (see `rules/actions.yaml`).
 
 Options: `-f md|json|cbom`, `--lang auto|en|ja|de` (English, Japanese, German; default: from the locale), `--exposure internet`,
 `--data-lifetime long`, `--replaceability hard` (weight the priority score),
-`--delay` (seconds between probes, default 0.2).
+`--delay` (seconds between probes, default 0.2), `-j/--workers N` (hosts probed at
+the same time, default 4, max 16; each host still gets one probe at a time).
 
 The JSON output is a stable, versioned interface for consoles and SIEMs:
 see [docs/json-schema.md](docs/json-schema.md).

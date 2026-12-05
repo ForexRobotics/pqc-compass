@@ -56,7 +56,8 @@ or a configuration manager. It never changes anything.
    complete authentication, send exploit payloads, brute-force, fuzz, or
    simulate downgrade or denial-of-service attacks.
 2. **Only the targets the user names.** No CIDR expansion, port sweeps or
-   host discovery. Keep the default delay between probes.
+   host discovery. Keep the default delay between probes. `--workers` runs
+   different hosts in parallel; one host never sees two probes at once.
 3. **Never read or emit private key material.** Local scanning reads
    configuration and public certificates only. Reports may contain algorithm
    names, key sizes, subjects and fingerprints, but never keys or secrets.
