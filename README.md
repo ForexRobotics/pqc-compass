@@ -29,6 +29,21 @@ It answers the first question of every PQC migration plan:
    confidence in structured lattices is lower, so PQC Compass rates
    lattice-only PQ separately from PQ that includes a non-lattice scheme.
 
+## Where the compass points
+
+No single family of algorithms is safe to bet on: elliptic curves and RSA fall
+to a quantum computer, and lattices are under new scrutiny. PQC Compass steers
+toward **diversity you can change**:
+
+- **Hybrid key exchange now** (classical + ML-KEM), so one broken half is not enough.
+- **A non-lattice component** (HQC, Classic McEliece, a pre-shared key) where
+  secrets must last a decade or more.
+- **Hash-based signatures** for firmware and other long-lived roots of trust.
+- **Crypto agility**: know where every algorithm is, so you can swap it fast.
+
+Right now: Chrome blocks certificate chains with an ECDSA P-256 CA key from
+2027-03-15. `pqc-compass scan` flags them.
+
 ## Levels
 
 | Level | Meaning | Examples |
