@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - **Certificate expiry.** `scan`, `local` and `files` report a certificate that
   has expired (L0, also for a CA certificate in the chain) or expires within 30

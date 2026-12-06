@@ -2,4 +2,4 @@
 # Copyright (c) 2026 Forex Robotics Co., Ltd.
 """PQC Compass - post-quantum cryptography inventory scanner."""
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
