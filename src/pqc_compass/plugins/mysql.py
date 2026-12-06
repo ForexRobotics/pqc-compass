@@ -138,7 +138,7 @@ def parse(paths: list[Path]) -> ParseResult:
         if not cert and values.get("datadir"):
             auto = Path(values["datadir"]) / "server-cert.pem"   # MySQL's auto-generated certificate
             cert = str(auto) if is_file(auto) else ""
-        if cert and is_file(cert):
+        if cert:
             result.add_cert(cert, main)
     bind = values.get("bind_address", "")
     if bind and loopback_only(bind.split(",")):

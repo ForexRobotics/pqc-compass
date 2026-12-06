@@ -124,7 +124,7 @@ def parse(paths: list[Path]) -> ParseResult:
             cert = values.get("ssl_cert_file", "")
             if cert and not cert.startswith("/") and values.get("data_directory"):
                 cert = str(Path(values["data_directory"]) / cert)
-            if cert and is_file(cert):
+            if cert:
                 result.add_cert(cert, main)
         listen = values.get("listen_addresses", "")
         if listen and loopback_only([a for a in listen.split(",")]):

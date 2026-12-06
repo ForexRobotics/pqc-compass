@@ -15,7 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..model import PROTOCOL, Observation
-from .base import ParseResult, Plugin, is_file, lines, loopback_only, mark_local_only
+from .base import ParseResult, Plugin, lines, loopback_only, mark_local_only
 
 _MIN = {"tlsv1.1": ["TLS1.1", "TLS1.2", "TLS1.3"], "tlsv1.2": ["TLS1.2", "TLS1.3"], "tlsv1.3": ["TLS1.3"]}
 
@@ -76,7 +76,7 @@ def parse(paths: list[Path]) -> ParseResult:
         else:
             for v in ("TLS1.2", "TLS1.3"):
                 found.observations.append(Observation(target, "mosquitto", PROTOCOL, v, "default", d))
-        if lst.cert and is_file(lst.cert):
+        if lst.cert:
             result.add_cert(lst.cert, lst.path)
         if lst.address and loopback_only([lst.address]):
             mark_local_only(found, f"listener {lst.port} {lst.address}: loopback only")

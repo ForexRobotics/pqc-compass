@@ -270,8 +270,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "plan":
         actions = build_plan(findings, args.lang, args.actions)
-        prog = progress(json.loads(Path(args.previous).read_text(encoding="utf-8")), findings) \
-            if args.previous else None
+        prog = None
+        if args.previous:
+            # A missing or broken previous report must not stop today's plan:
+            # report it and carry on without progress.
+            try:
+                prog = progress(json.loads(Path(args.previous).read_text(encoding="utf-8")), findings)
+            except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
+                errors.append(f"--previous {args.previous}: unreadable ({type(e).__name__}); "
+                              "no progress shown")
         text = (to_plan_json(actions, findings, post, prog, errors) if args.format == "json"
                 else to_plan_markdown(actions, findings, post, prog, errors, lang=args.lang))
     elif args.format == "json":

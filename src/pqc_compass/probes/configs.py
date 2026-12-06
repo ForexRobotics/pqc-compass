@@ -17,7 +17,7 @@ from pathlib import Path
 
 from ..model import KEX, Observation
 from ..plugins import discover
-from ..plugins.base import files, follow_includes, read
+from ..plugins.base import files, follow_includes, is_file, read
 from .certs import scan_cert_files
 
 LIBRARY = "library"
@@ -94,6 +94,16 @@ def scan_libraries() -> list[Observation]:
 
 # --- entry point ----------------------------------------------------------------
 
+def _under_root(cert: str, root: str) -> Path:
+    """A certificate path named in a config file, seen from --root (a fake /)."""
+    if not root or not cert.startswith("/"):
+        return Path(cert)
+    base = Path(root)
+    if Path(cert).is_relative_to(base):      # a plugin already resolved it under root
+        return Path(cert)
+    return base / cert.lstrip("/")
+
+
 def scan_local(root: str = "", include_libraries: bool = True) -> list[Observation]:
     """Scan the local host's default config locations.  `root` lets tests point at a fake /."""
     obs: list[Observation] = scan_os(root)
@@ -123,7 +133,10 @@ def scan_local(root: str = "", include_libraries: bool = True) -> list[Observati
         by_plugin.append((plugin, found, result.observations))
 
     for cert in sorted(cert_refs):
-        cert_obs = scan_cert_files(Path(cert))
+        path = _under_root(cert, root)
+        if not is_file(path):        # named in a config, but not there (or not a file)
+            continue
+        cert_obs = scan_cert_files(path)
         refs = {str(Path(r).resolve()) for r in cert_refs[cert]}
         # unused only when every file that names it was checked and none is loaded
         if refs and refs <= checked and not (refs & loaded):

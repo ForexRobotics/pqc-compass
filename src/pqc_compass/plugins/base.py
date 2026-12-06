@@ -164,8 +164,8 @@ def tls_directives(paths: list[Path], product: str, directives: list[tuple[re.Pa
                                                {**d, "directive": "MinProtocol"}))
                 elif kind == "cert":
                     cert = val.strip("\"'")
-                    if is_file(cert):
-                        result.add_cert(cert, p)
+                    if cert:
+                        result.add_cert(cert, p)   # existence is checked by local (it knows --root)
                 break
     return result
 

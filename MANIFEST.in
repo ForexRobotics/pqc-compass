@@ -1,0 +1,5 @@
+# Shipped in the sdist so the JSON contract and the test suite can be checked
+# from PyPI alone.
+include CHANGELOG.md README.ja.md AGENTS.md CONTRIBUTING.md SECURITY.md CLA.md
+include docs/json-schema.md
+recursive-include tests/fixtures *

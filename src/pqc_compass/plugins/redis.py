@@ -56,7 +56,7 @@ def parse(paths: list[Path]) -> ParseResult:
                 if name:
                     add(name, "tls-protocols")
             cert = values.get("tls-cert-file", "")
-            if cert and is_file(cert):
+            if cert:
                 result.add_cert(cert, conf)
         bind = values.get("bind", "")
         if bind and loopback_only(bind.split()):
