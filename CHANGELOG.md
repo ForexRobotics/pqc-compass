@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Certificate expiry.** `scan`, `local` and `files` report a certificate that
+  has expired (L0, also for a CA certificate in the chain) or expires within 30
+  days (INFO), with the date in the finding (`expired 2026-12-03`,
+  `expires 2026-12-18`; new category `validity`, `detail.days_left`). `plan`
+  adds "Renew expired or expiring certificates" naming each certificate and its
+  date. Old copies certbot keeps under `letsencrypt/archive/` are not reported.
+  Validity findings stay out of the CBOM: they are not cryptographic assets.
+
 ## 0.5.1
 
 - **P-256 CA keys (Chrome, 2027-03-15).** The Chrome Root Program announced on
