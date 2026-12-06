@@ -28,6 +28,23 @@ scoring:
   category_weight: {key-exchange: 1.0, library: 0.9, certificate: 0.7, signature: 0.6, host-key: 0.7, protocol-version: 1.0, cipher: 1.0}
 
 rules:
+  # ---------------------------------------------------------------- certificate validity
+  # Not about cryptographic strength: an expired certificate breaks the service
+  # today (RFC 5280 4.1.2.5). A CA certificate in the chain counts just as much.
+  - match: 'expired \d{4}-\d{2}-\d{2}'
+    category: validity
+    level: L0
+    min_weight: 1.0
+    family: validity
+    note: {ja: "証明書の有効期限が切れている", en: "certificate has expired", de: "Zertifikat ist abgelaufen"}
+    recommendation: {ja: "すぐに更新する", en: "renew it now", de: "sofort erneuern"}
+  - match: 'expires \d{4}-\d{2}-\d{2}'
+    category: validity
+    level: INFO
+    family: validity
+    note: {ja: "証明書の有効期限まで30日を切っている", en: "certificate expires within 30 days", de: "Zertifikat läuft in weniger als 30 Tagen ab"}
+    recommendation: {ja: "自動更新が動いているか確認する", en: "check that automatic renewal works", de: "prüfen, ob die automatische Erneuerung funktioniert"}
+
   # ---------------------------------------------------------------- non-lattice PQ (L3)
   - match: '.*(mceliece|hqc|bike).*'
     level: L3

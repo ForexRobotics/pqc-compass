@@ -42,7 +42,8 @@ toward **diversity you can change**:
 - **Crypto agility**: know where every algorithm is, so you can swap it fast.
 
 Right now: Chrome blocks certificate chains with an ECDSA P-256 CA key from
-2027-03-15. `pqc-compass scan` flags them.
+2027-03-15. `pqc-compass scan` flags them, along with certificates that have
+expired or expire within 30 days.
 
 ## Levels
 

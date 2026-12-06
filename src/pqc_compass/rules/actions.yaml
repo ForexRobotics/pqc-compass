@@ -282,6 +282,39 @@ actions:
       en: "`pqc-compass scan {scan_targets}` lists none of them"
       de: "`pqc-compass scan {scan_targets}` zeigt keinen davon mehr"
 
+  renew-certificate:
+    effort: low
+    risk: high
+    title:
+      ja: "期限切れ・期限間近の証明書を更新する"
+      en: "Renew expired or expiring certificates"
+      de: "Abgelaufene oder bald ablaufende Zertifikate erneuern"
+    why:
+      ja: "{where} の証明書が期限切れか、30日以内に切れます：{certs}。期限が切れると、ブラウザや機器はつながらなくなります。"
+      en: "Certificates on {where} have expired or expire within 30 days: {certs}. Once a certificate expires, browsers and devices refuse to connect."
+      de: "Zertifikate auf {where} sind abgelaufen oder laufen in 30 Tagen ab: {certs}. Nach dem Ablauf verweigern Browser und Geräte die Verbindung."
+    variants:
+      generic:
+        ja: |
+          1. Let's Encrypt（certbot）なら、まず試しに更新します：`sudo certbot renew --dry-run`、問題なければ `sudo certbot renew`
+          2. 自動更新が止まっていないか確認します：`systemctl list-timers | grep certbot`
+          3. 更新した証明書を読み込むよう、サービスを再読み込みします（例：`sudo systemctl reload nginx`）。
+          CA から買った証明書なら、発行元で更新手続きをします。中間 CA の証明書が古い場合は、CA が配布している新しいチェーン（fullchain）に入れ替えます。
+        en: |
+          1. With Let's Encrypt (certbot), try a renewal first: `sudo certbot renew --dry-run`, then `sudo certbot renew`
+          2. Check that automatic renewal is running: `systemctl list-timers | grep certbot`
+          3. Reload the services so they pick up the new certificate (e.g. `sudo systemctl reload nginx`).
+          For a certificate bought from a CA, renew it with that CA. If an intermediate CA certificate is outdated, replace the chain (fullchain) with the one the CA currently publishes.
+        de: |
+          1. Mit Let's Encrypt (certbot) zuerst einen Probelauf: `sudo certbot renew --dry-run`, dann `sudo certbot renew`
+          2. Prüfen, ob die automatische Erneuerung läuft: `systemctl list-timers | grep certbot`
+          3. Die Dienste neu laden, damit sie das neue Zertifikat verwenden (z. B. `sudo systemctl reload nginx`).
+          Ein bei einer CA gekauftes Zertifikat erneuern Sie dort. Ist ein Zwischen-CA-Zertifikat veraltet, ersetzen Sie die Kette (fullchain) durch die aktuell von der CA veröffentlichte.
+    verify:
+      ja: "`pqc-compass scan {scan_targets}` で期限切れ・期限間近が出ない"
+      en: "`pqc-compass scan {scan_targets}` lists no expired or expiring certificate"
+      de: "`pqc-compass scan {scan_targets}` zeigt kein abgelaufenes oder bald ablaufendes Zertifikat"
+
   replace-p256-ca-chain:
     effort: medium
     risk: high

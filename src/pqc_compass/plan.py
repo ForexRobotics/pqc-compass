@@ -229,6 +229,7 @@ class Planner:
         actions += self._plaintext()
         actions += self._legacy_tls()
         actions += self._weak_ssh()
+        actions += self._expiry()
         actions += self._p256_ca()
         actions += self._weak_certs()
         upgrade = self._tls_pq(actions)
@@ -301,6 +302,15 @@ class Planner:
         local = self.host.openssh is not None
         return [self._make("disable-weak-ssh", "local" if local else "generic", fs,
                            {"ssh_lines": "\n".join(lines)})]
+
+    def _expiry(self) -> list[Action]:
+        fs = self._select(categories={"validity"}, roles={"in-use", "chain"})
+        if not fs:
+            return []
+        fs.sort(key=lambda f: str(f.observation.detail.get("not_after", "")))
+        lines = sorted({f"{f.observation.detail.get('subject', '?')} ({f.observation.algorithm})"
+                        for f in fs})
+        return [self._make("renew-certificate", "generic", fs, {"certs": "; ".join(lines)})]
 
     def _p256_ca(self) -> list[Action]:
         fs = [f for f in self._select(levels={"L0"}, categories={"certificate"}, roles={"chain"})
