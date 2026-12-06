@@ -59,7 +59,32 @@ next run as `--previous`, plus:
 | `actions[].score` | number | ordering value |
 | `actions[].after` | string or null | id of an action that must be done first |
 | `actions[].targets`, `findings` | array | what the action addresses |
-| `progress` | object or null | with `--previous`: `before` / `after` counts per level, `resolved`, `new`, `improved` |
+| `progress` | object or null | with `--previous`: `before` / `after` counts per level, `resolved`, `new`, `improved`; `null` without `--previous`, or when that file cannot be read (the reason is then in `errors`) |
+
+### Action ids other tools rely on
+
+Action ids are part of the contract: renaming or removing one needs a
+`schema_version` bump and a CHANGELOG entry, like a field. These ids carry a
+deadline and are read by integrations such as
+[kevward](https://github.com/ForexRobotics/kevward) (its daily report shows the
+earliest date):
+
+| `id` | Deadline it carries |
+| --- | --- |
+| `renew-certificate` | certificate expiry; the dates are in `findings[]` with `category` `validity` (`detail.not_after`) |
+| `replace-p256-ca-chain` | 2027-03-15, Chrome stops trusting chains with an ECDSA P-256 CA key |
+
+`tests/test_contract.py` fails if either id disappears from `rules/actions.yaml`.
+
+### Running it from another tool
+
+`pqc-compass plan --local -f json -q -o FILE` is safe to run unattended as root
+with a minimal environment (`PATH`, `LANG`, `HOME`): exit status 0 means the
+report was written, whatever it found (add `--fail-on` only if you want a
+non-zero status for findings). It writes nothing but `-o`, and does not use
+`HOME` itself; the service tools it asks for effective settings (`postconf`,
+`doveconf`, `mysqld`/`mariadbd --verbose --help`) only read their own
+configuration, which for MySQL includes `$HOME/.my.cnf` when present.
 
 `note` and `recommendation` follow `--lang`. Everything else is
 language-neutral, so consoles should key on `level`, `category`, `family` and

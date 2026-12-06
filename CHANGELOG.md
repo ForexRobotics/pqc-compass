@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+For integrations (kevward #356 / #357, FR Security Centre):
+
+- **Action ids are part of the contract.** `docs/json-schema.md` lists the ids
+  that carry a deadline and that integrations read (`renew-certificate`,
+  `replace-p256-ca-chain`); renaming one needs a `schema_version` bump, like a
+  field. It also describes running `plan --local -f json` unattended.
+- **`--previous` no longer stops the run** when the file is missing or broken:
+  `progress` is `null` and the reason goes to `errors`.
+- **New `tests/test_contract.py`**: runs `plan --local -f json` the way kevward
+  does (separate process, `PATH`/`LANG`/`HOME` only), checks every field kevward
+  reads, a broken `--previous`, and that nothing is written outside `-o`.
+- **The sdist ships `docs/json-schema.md`** (and the CHANGELOG, the Japanese
+  README and the keystore test fixtures), so the contract and the test suite can
+  be checked from PyPI alone.
+- **Fix: `local --root`** now reads the certificates a configuration names
+  inside that root. Before, plugins dropped any certificate path that did not
+  exist on the real host, so a fake root never showed its certificates.
+
 ## 0.6.0
 
 - **Certificate expiry.** `scan`, `local` and `files` report a certificate that
