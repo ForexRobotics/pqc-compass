@@ -14,6 +14,19 @@
 > Post-quantum crypto inventory scanner. Finds quantum-vulnerable and lattice-only cryptography on
 > TLS/SSH endpoints and in local configuration, ranks it, and emits a CycloneDX 1.6 CBOM.
 
+## 目指す方向
+
+どれか一つの方式に賭けるのは危険です。楕円曲線と RSA は量子計算機で破られ、PQ の主役である格子暗号にも
+2026年11月以降、長期の信頼に疑問が出ています。PQC Compass は **「多様に、そして差し替えられるように」** を指します。
+
+- **鍵交換は今すぐハイブリッドに**（古典 + ML-KEM）。片方が破られても守れるように。
+- **10年以上秘密にしたいものには、格子以外の方式も**（HQC、Classic McEliece、事前共有鍵）。
+- **ファームウェアなど長く使う署名には、ハッシュ署名を**。
+- **暗号の所在を把握し、すぐ入れ替えられる状態に**（クリプト・アジリティ）。
+
+いま確認すべきこと：Chrome は 2027年3月15日から、CA の鍵が ECDSA P-256 の証明書チェーンをブロックします。
+`pqc-compass scan` で検出できます。
+
 ## レベル
 
 | レベル | 意味 | 例 |
