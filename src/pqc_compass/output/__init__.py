@@ -68,7 +68,7 @@ def _quantum_level(f: Finding) -> int:
 def to_cbom(findings: list[Finding]) -> str:
     groups: dict[tuple[str, str], list[Finding]] = {}
     for f in findings:
-        if f.observation.category in ("note",):
+        if f.observation.category in ("note", "validity"):    # not a cryptographic asset
             continue
         groups.setdefault((f.observation.category, f.observation.algorithm), []).append(f)
 

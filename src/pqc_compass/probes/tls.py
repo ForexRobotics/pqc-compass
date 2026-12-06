@@ -21,6 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..model import CERTIFICATE, KEX, PROTOCOL, Observation
+from .certs import validity_observation
 from .starttls import DIALECTS, StartTLSError
 
 # --- registries -------------------------------------------------------------
@@ -428,6 +429,12 @@ def observations(rep: TLSReport) -> list[Observation]:
         obs.append(Observation(t, "tls", CERTIFICATE, c["public_key"], "in-use", c))
         obs.append(Observation(t, "tls", "signature", c["signature_algorithm"], "in-use",
                                {"subject": c.get("subject")}))
+        v = validity_observation(t, "tls", c, "in-use")
+        if v:
+            obs.append(v)
     for ca in rep.chain:
         obs.append(Observation(t, "tls", CERTIFICATE, ca["public_key"], "chain", ca))
+        v = validity_observation(t, "tls", ca, "chain")
+        if v:
+            obs.append(v)
     return obs

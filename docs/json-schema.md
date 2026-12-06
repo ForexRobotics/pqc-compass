@@ -32,11 +32,11 @@ Current version: **1**
 | --- | --- | --- |
 | `target` | string | `tls://host:port`, `ssh://host:port`, mail (`smtp://`, `submission://`, `smtps://`, `imap://`, `imaps://`, `pop3://`, `pop3s://`), databases (`postgres://`, `mysql://`, `mariadb://`, `rediss://`), `mqtts://`, `file:///path` (a Mosquitto listener is `file:///path#listener-<port>`), `host://localhost` |
 | `protocol` | string | `tls` (any TLS endpoint, mail included), `ssh`, a service plugin's name (`sshd`, `nginx`, `apache`, `haproxy`, `openssl`, `postfix`, `dovecot`, `postgresql`, `mysql`, `mariadb`, `redis`, `valkey`, ...), `file`, `host` |
-| `category` | string | `key-exchange`, `certificate`, `signature`, `host-key`, `protocol-version`, `cipher`, `library`, `note` |
+| `category` | string | `key-exchange`, `certificate`, `signature`, `host-key`, `protocol-version`, `cipher`, `library`, `note`, `validity` (an expired certificate, `algorithm` = `expired YYYY-MM-DD`, or one expiring within 30 days, `expires YYYY-MM-DD`; `detail.days_left`) |
 | `algorithm` | string | canonical name, e.g. `X25519MLKEM768`, `ECDSA-secp256r1`, `OpenSSL-3.0.13` |
 | `role` | string | `negotiated`, `in-use`, `chain`, `configured`, `default`, `overridden`, `unused`, `local-only` (the service listens on loopback only), `chain` (a CA certificate a server sends or a fullchain file holds), `installed`, `supported` |
 | `level` | string | `L0`, `L1`, `L2`, `L3` or `INFO` |
-| `family` | string | `classic`, `lattice`, `hybrid-lattice`, `hash`, `code`, `hybrid-code`, `symmetric`, `protocol`, `unknown` |
+| `family` | string | `classic`, `lattice`, `hybrid-lattice`, `hash`, `code`, `hybrid-code`, `symmetric`, `protocol`, `validity`, `unknown` |
 | `score` | number | priority, higher first; comparable within one run |
 | `note` | string | short explanation in the report language |
 | `recommendation` | string | suggested action in the report language, may be empty |

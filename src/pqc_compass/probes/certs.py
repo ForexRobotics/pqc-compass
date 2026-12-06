@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from cryptography import x509
@@ -59,6 +59,31 @@ def _spki_oid(cert: x509.Certificate) -> str:
         return oid.dotted_string
     # Older cryptography: read the SubjectPublicKeyInfo algorithm OID from the DER.
     return _der_spki_oid(cert.public_bytes(Encoding.DER)) or "unknown"
+
+
+EXPIRY_WARN_DAYS = 30
+VALIDITY = "validity"
+
+
+def validity_observation(target: str, protocol: str, desc: dict, role: str,
+                         now: datetime | None = None) -> Observation | None:
+    """An expired certificate, or one that expires within EXPIRY_WARN_DAYS.
+    The date is part of the name ("expired 2026-11-30", "expires 2026-12-20") so
+    that reports show it; nothing is reported for a certificate that stays valid."""
+    try:
+        not_after = datetime.fromisoformat(desc["not_after"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    now = now or datetime.now(timezone.utc)
+    days = (not_after - now).total_seconds() / 86400
+    if days > EXPIRY_WARN_DAYS:
+        return None
+    word = "expired" if days < 0 else "expires"
+    detail = {"subject": desc.get("subject"), "not_after": desc["not_after"],
+              "days_left": int(days // 1), "sha256_fingerprint": desc.get("sha256_fingerprint")}
+    if "path" in desc:
+        detail["path"] = desc["path"]
+    return Observation(target, protocol, VALIDITY, f"{word} {not_after.date().isoformat()}", role, detail)
 
 
 def _not_after(cert: x509.Certificate) -> str:
@@ -194,6 +219,12 @@ def scan_cert_files(root: Path, max_bytes: int = 1_000_000,
             # server's own; the rest belong to the CA and are not ours to replace.
             role = "in-use" if i == 0 else "chain"
             obs.append(Observation(t, "file", CERTIFICATE, d["public_key"], role, d))
+            # certbot keeps every past certificate under archive/; the live ones are
+            # the symlinks in live/, so old copies there are history, not a problem
+            if "archive" not in p.parts or "letsencrypt" not in p.parts:
+                v = validity_observation(t, "file", d, role)
+                if v:
+                    obs.append(v)
             obs.append(Observation(t, "file", "signature", d["signature_algorithm"], role,
                                    {"subject": d["subject"], "path": str(p)}))
     return obs
