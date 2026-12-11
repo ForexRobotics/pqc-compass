@@ -62,12 +62,29 @@ def _spki_oid(cert: x509.Certificate) -> str:
 
 
 EXPIRY_WARN_DAYS = 30
+EXPIRY_WARN_SHARE = 1 / 3
+EXPIRY_WARN_MIN_DAYS = 3
+EXPIRY_WARN_MAX_DAYS = 30
 VALIDITY = "validity"
+
+
+def _warn_threshold_days(desc: dict, not_after: datetime) -> float:
+    raw_before = desc.get("not_before")
+    if isinstance(raw_before, str):
+        try:
+            not_before = datetime.fromisoformat(raw_before)
+            lifetime_days = (not_after - not_before).total_seconds() / 86400
+            if lifetime_days > 0:
+                share_days = lifetime_days * EXPIRY_WARN_SHARE
+                return max(EXPIRY_WARN_MIN_DAYS, min(EXPIRY_WARN_MAX_DAYS, share_days))
+        except ValueError:
+            pass
+    return float(EXPIRY_WARN_DAYS)
 
 
 def validity_observation(target: str, protocol: str, desc: dict, role: str,
                          now: datetime | None = None) -> Observation | None:
-    """An expired certificate, or one that expires within EXPIRY_WARN_DAYS.
+    """An expired certificate, or one that expires within its warning threshold.
     The date is part of the name ("expired 2026-11-30", "expires 2026-12-20") so
     that reports show it; nothing is reported for a certificate that stays valid."""
     try:
@@ -76,7 +93,8 @@ def validity_observation(target: str, protocol: str, desc: dict, role: str,
         return None
     now = now or datetime.now(timezone.utc)
     days = (not_after - now).total_seconds() / 86400
-    if days > EXPIRY_WARN_DAYS:
+    warn_days = _warn_threshold_days(desc, not_after)
+    if days > warn_days:
         return None
     word = "expired" if days < 0 else "expires"
     detail = {"subject": desc.get("subject"), "not_after": desc["not_after"],
@@ -170,6 +188,7 @@ def describe_certificate(der: bytes) -> dict:
         "signature_algorithm": sig,
         "subject": cert.subject.rfc4514_string(),
         "issuer": cert.issuer.rfc4514_string(),
+        "not_before": cert.not_valid_before_utc.isoformat() if hasattr(cert, "not_valid_before_utc") else cert.not_valid_before.replace(tzinfo=timezone.utc).isoformat(),
         "not_after": _not_after(cert),
         "sha256_fingerprint": hashlib.sha256(der).hexdigest(),
     }

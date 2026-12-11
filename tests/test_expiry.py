@@ -72,3 +72,38 @@ def test_valid_certificate_adds_nothing(tmp_path):
 def test_observation_category():
     o = Observation("t", "tls", "validity", "expired 2026-12-03", "in-use")
     assert RULES.match(o).family == "validity"
+
+
+def test_lifetime_shares_90_64_45_6_days():
+    def _cert_with_lifetime(cn: str, lifetime_days: int, days_left: int) -> bytes:
+        key = ec.generate_private_key(ec.SECP384R1())
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+        not_after = NOW + datetime.timedelta(days=days_left)
+        not_before = not_after - datetime.timedelta(days=lifetime_days)
+        cert = (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(name)
+            .public_key(key.public_key())
+            .serial_number(1)
+            .not_valid_before(not_before)
+            .not_valid_after(not_after)
+            .sign(key, hashes.SHA256())
+        )
+        return describe_certificate(cert.public_bytes(Encoding.DER))
+
+    # 90-day cert: 1/3 = 30d -> 31d left is None, 29d left warns
+    assert validity_observation("t", "tls", _cert_with_lifetime("c90", 90, 31), "in-use", NOW) is None
+    assert validity_observation("t", "tls", _cert_with_lifetime("c90", 90, 29), "in-use", NOW) is not None
+
+    # 64-day cert: 1/3 = 21.33d -> 22d left is None, 20d left warns
+    assert validity_observation("t", "tls", _cert_with_lifetime("c64", 64, 22), "in-use", NOW) is None
+    assert validity_observation("t", "tls", _cert_with_lifetime("c64", 64, 20), "in-use", NOW) is not None
+
+    # 45-day cert: 1/3 = 15d -> 16d left is None, 14d left warns
+    assert validity_observation("t", "tls", _cert_with_lifetime("c45", 45, 16), "in-use", NOW) is None
+    assert validity_observation("t", "tls", _cert_with_lifetime("c45", 45, 14), "in-use", NOW) is not None
+
+    # 6-day cert: 1/3 = 2d, floor = 3d -> 4d left is None, 2d left warns
+    assert validity_observation("t", "tls", _cert_with_lifetime("c6", 6, 4), "in-use", NOW) is None
+    assert validity_observation("t", "tls", _cert_with_lifetime("c6", 6, 2), "in-use", NOW) is not None
