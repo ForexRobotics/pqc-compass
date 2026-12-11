@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- New plugins: **Caddy** (Caddyfile sites and JSON config: `protocols`, `curves`,
+  certificate files, and the certificates Caddy obtains itself) and **Traefik**
+  (TLS options in YAML/TOML: `minVersion`/`maxVersion`, `curvePreferences`,
+  certificate files; acme.json is not read because it holds private keys) (#47).
+- Go-based servers: with no curves configured, `local` infers Go's default
+  (X25519MLKEM768 from Go 1.24, X25519Kyber768Draft00 in Go 1.23, x25519 before)
+  from the Go version in the binary's build info, read without running it.
+- CI: `integration-web` runs the distros' Caddy and Traefik's release binary and
+  checks the negotiated group against the one `local` infers.
+
 ## 0.6.1
 
 For integrations (kevward #356 / #357, FR Security Centre):

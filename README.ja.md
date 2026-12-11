@@ -57,7 +57,7 @@ pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://
 # MQTT over TLS（8883）
 pqc-compass scan mqtts://broker.example.com
 
-# このホストの設定（sshd / nginx / Apache / HAProxy / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
+# このホストの設定（sshd / nginx / Apache / HAProxy / Caddy / Traefik / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
 # Redis / Valkey / Mosquitto / OpenVPN / strongSwan / WireGuard / OpenSSL）と、OpenSSL・OpenSSHのバージョン
 pqc-compass local
 pqc-compass local --root /mnt/image   # マウントしたディスクイメージやコンテナのルートを調べる

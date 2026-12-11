@@ -30,7 +30,7 @@ Current version: **1**
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `target` | string | `tls://host:port`, `ssh://host:port`, mail (`smtp://`, `submission://`, `smtps://`, `imap://`, `imaps://`, `pop3://`, `pop3s://`), databases (`postgres://`, `mysql://`, `mariadb://`, `rediss://`), `mqtts://`, `file:///path` (a Mosquitto listener is `file:///path#listener-<port>`), `host://localhost` |
+| `target` | string | `tls://host:port`, `ssh://host:port`, mail (`smtp://`, `submission://`, `smtps://`, `imap://`, `imaps://`, `pop3://`, `pop3s://`), databases (`postgres://`, `mysql://`, `mariadb://`, `rediss://`), `mqtts://`, `file:///path` (a Mosquitto listener is `file:///path#listener-<port>`, a Caddy site `#site-<address>` or JSON server `#server-<name>`, a Traefik TLS option `#tlsoption-<name>`), `host://localhost` |
 | `protocol` | string | `tls` (any TLS endpoint, mail included), `ssh`, a service plugin's name (`sshd`, `nginx`, `apache`, `haproxy`, `openssl`, `postfix`, `dovecot`, `postgresql`, `mysql`, `mariadb`, `redis`, `valkey`, ...), `file`, `host` |
 | `category` | string | `key-exchange`, `certificate`, `signature`, `host-key`, `protocol-version`, `cipher`, `library`, `note`, `validity` (an expired certificate, `algorithm` = `expired YYYY-MM-DD`, or one expiring within 30 days, `expires YYYY-MM-DD`; `detail.days_left`) |
 | `algorithm` | string | canonical name, e.g. `X25519MLKEM768`, `ECDSA-secp256r1`, `OpenSSL-3.0.13` |

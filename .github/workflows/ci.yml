@@ -146,3 +146,21 @@ jobs:
       - name: Live database integration test
         run: ci/integration-db.sh "$GITHUB_WORKSPACE"
 
+  # Caddy (the distros' own package, where there is one) and Traefik (official
+  # release binary): Go-based servers, whose default key exchange follows the Go
+  # version they were built with.
+  integration-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:12", "debian:13"]
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Live web server integration test
+        run: ci/integration-web.sh "$GITHUB_WORKSPACE"

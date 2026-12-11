@@ -53,6 +53,10 @@ class Plugin:
     """When no key exchange is configured, whose built-in default applies:
     "openssl" (TLS servers) or "openssh"."""
 
+    binaries: list[str] = field(default_factory=list)
+    """For default_kex "go": the service's binary, tried in order. Its Go version
+    (read from the build info, never by running it) decides the default groups."""
+
     one_config: bool = False
     """All files form one configuration (sshd_config + sshd_config.d): the default
     key exchange is reported once, on the first file, if none of them sets one."""
@@ -109,6 +113,8 @@ _GROUP_ALIASES = {
     "prime256v1": "secp256r1", "p-256": "secp256r1", "p-384": "secp384r1", "p-521": "secp521r1",
     "x25519": "x25519", "x448": "x448", "secp256r1": "secp256r1", "secp384r1": "secp384r1",
     "secp521r1": "secp521r1",
+    # Go crypto/tls names (Caddy, Traefik)
+    "curvep256": "secp256r1", "curvep384": "secp384r1", "curvep521": "secp521r1",
 }
 
 
@@ -168,6 +174,34 @@ def tls_directives(paths: list[Path], product: str, directives: list[tuple[re.Pa
                         result.add_cert(cert, p)   # existence is checked by local (it knows --root)
                 break
     return result
+
+
+_GO_MAGIC = b"\xff Go buildinf:"
+
+
+def go_version(path) -> str | None:
+    """The Go version a binary was built with ("1.24.2"), from the build info
+    Go 1.18+ embeds (the same data `go version <binary>` reads). The file is
+    searched, never executed. None for other files and older Go."""
+    import mmap
+    try:
+        with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+            i = m.find(_GO_MAGIC)
+            if i < 0 or not m[i + 15] & 2:         # flags: 2 = inline strings (Go 1.18+)
+                return None
+            pos, n, shift = i + 32, 0, 0           # uvarint length, then the string
+            while True:
+                b = m[pos]
+                pos += 1
+                n |= (b & 0x7F) << shift
+                shift += 7
+                if not b & 0x80:
+                    break
+            raw = m[pos:pos + min(n, 64)].decode("ascii", "replace")
+    except (OSError, ValueError, IndexError):
+        return None
+    mt = re.match(r"go(\d+\.\d+(?:\.\d+)?)", raw)
+    return mt.group(1) if mt else None
 
 
 def follow_includes(plugin: Plugin, root: str = "") -> set[str] | None:

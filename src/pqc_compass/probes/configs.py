@@ -17,7 +17,7 @@ from pathlib import Path
 
 from ..model import KEX, Observation
 from ..plugins import discover
-from ..plugins.base import files, follow_includes, is_file, read
+from ..plugins.base import files, follow_includes, go_version, is_file, read
 from .certs import scan_cert_files
 
 LIBRARY = "library"
@@ -33,6 +33,8 @@ LIBRARY = "library"
 #   OpenSSH 9.0  default KEX sntrup761x25519-sha512@openssh.com
 #   OpenSSH 10.0 default KEX mlkem768x25519-sha256       (https://www.openssh.com/pq.html)
 #   OpenSSL 3.5  default TLS groups prefer X25519MLKEM768 (OpenSSL 3.5.0 release notes)
+#   Go 1.23      crypto/tls enables X25519Kyber768Draft00 by default (Go 1.23 release notes)
+#   Go 1.24      crypto/tls replaces it with X25519MLKEM768, on by default (Go 1.24 release notes)
 
 def _version_tuple(v: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
@@ -49,6 +51,15 @@ def openssh_default_kex(version: str) -> str:
 
 def openssl_default_group(version: str) -> str:
     return "X25519MLKEM768" if _version_tuple(version) >= (3, 5) else "x25519"
+
+
+def go_default_group(version: str) -> str:
+    v = _version_tuple(version)
+    if v >= (1, 24):
+        return "X25519MLKEM768"
+    if v >= (1, 23):
+        return "X25519Kyber768Draft00"
+    return "x25519"
 
 
 # --- installed libraries -------------------------------------------------------
@@ -148,11 +159,19 @@ def scan_local(root: str = "", include_libraries: bool = True) -> list[Observati
     if include_libraries:
         libs = scan_libraries()
         obs += libs
-        obs += _infer_defaults(by_plugin, libs)
+        obs += _infer_defaults(by_plugin, libs, root)
     return obs
 
 
-def _infer_defaults(by_plugin, libs) -> list[Observation]:
+def _go_binary(plugin, root: str) -> tuple[str, str] | None:
+    for b in plugin.binaries:
+        v = go_version(root + b)
+        if v:
+            return b, v
+    return None
+
+
+def _infer_defaults(by_plugin, libs, root: str = "") -> list[Observation]:
     """Add the key exchange a service falls back to when its configuration sets none."""
     versions = {o.algorithm.split("-", 1)[0]: o.algorithm.split("-", 1)[1] for o in libs}
     out: list[Observation] = []
@@ -161,6 +180,8 @@ def _infer_defaults(by_plugin, libs) -> list[Observation]:
             lib, alg = f"OpenSSH-{versions['OpenSSH']}", openssh_default_kex(versions["OpenSSH"])
         elif plugin.default_kex == "openssl" and versions.get("OpenSSL"):
             lib, alg = f"OpenSSL-{versions['OpenSSL']}", openssl_default_group(versions["OpenSSL"])
+        elif plugin.default_kex == "go" and (found_bin := _go_binary(plugin, root)):
+            lib, alg = f"Go-{found_bin[1]} ({found_bin[0]})", go_default_group(found_bin[1])
         else:
             continue
         # Nothing to infer for files that are not loaded, services on loopback only,
@@ -183,6 +204,10 @@ def _infer_defaults(by_plugin, libs) -> list[Observation]:
 
 
 def _default(target: str, service: str, alg: str, lib: str) -> Observation:
-    reason = ("KexAlgorithms not set" if lib.startswith("OpenSSH")
-              else "no key-exchange groups configured; assumes the service uses the system OpenSSL")
+    if lib.startswith("OpenSSH"):
+        reason = "KexAlgorithms not set"
+    elif lib.startswith("Go-"):
+        reason = "no curves configured; Go crypto/tls defaults of the version the binary was built with"
+    else:
+        reason = "no key-exchange groups configured; assumes the service uses the system OpenSSL"
     return Observation(target, service, KEX, alg, "default", {"inferred_from": lib, "reason": reason})
