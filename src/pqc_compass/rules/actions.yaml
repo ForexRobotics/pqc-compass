@@ -290,9 +290,9 @@ actions:
       en: "Renew expired or expiring certificates"
       de: "Abgelaufene oder bald ablaufende Zertifikate erneuern"
     why:
-      ja: "{where} の証明書が期限切れか、30日以内に切れます：{certs}。期限が切れると、ブラウザや機器はつながらなくなります。"
-      en: "Certificates on {where} have expired or expire within 30 days: {certs}. Once a certificate expires, browsers and devices refuse to connect."
-      de: "Zertifikate auf {where} sind abgelaufen oder laufen in 30 Tagen ab: {certs}. Nach dem Ablauf verweigern Browser und Geräte die Verbindung."
+      ja: "{where} の証明書が期限切れか、まもなく切れます（有効期間の残り3分の1、最長30日）：{certs}。期限が切れると、ブラウザや機器はつながらなくなります。"
+      en: "Certificates on {where} have expired or expire soon (within a third of their lifetime, at most 30 days): {certs}. Once a certificate expires, browsers and devices refuse to connect."
+      de: "Zertifikate auf {where} sind abgelaufen oder laufen bald ab (im letzten Drittel ihrer Laufzeit, höchstens 30 Tage): {certs}. Nach dem Ablauf verweigern Browser und Geräte die Verbindung."
     variants:
       generic:
         ja: |
