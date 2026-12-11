@@ -17,7 +17,7 @@ from pathlib import Path
 
 from ..model import KEX, Observation
 from ..plugins import discover
-from ..plugins.base import files, follow_includes, go_version, is_file, read
+from ..plugins.base import files, follow_includes, go_build_info, is_file, read
 from .certs import scan_cert_files
 
 LIBRARY = "library"
@@ -35,6 +35,7 @@ LIBRARY = "library"
 #   OpenSSL 3.5  default TLS groups prefer X25519MLKEM768 (OpenSSL 3.5.0 release notes)
 #   Go 1.23      crypto/tls enables X25519Kyber768Draft00 by default (Go 1.23 release notes)
 #   Go 1.24      crypto/tls replaces it with X25519MLKEM768, on by default (Go 1.24 release notes)
+#   (services that set their own list on top of Go's say so in their plugin: Caddy before 2.9)
 
 def _version_tuple(v: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
@@ -163,11 +164,20 @@ def scan_local(root: str = "", include_libraries: bool = True) -> list[Observati
     return obs
 
 
-def _go_binary(plugin, root: str) -> tuple[str, str] | None:
+def _go_default(plugin, root: str) -> tuple[str, str] | None:
+    """(library label, default group) for a Go-based service, or None."""
     for b in plugin.binaries:
-        v = go_version(root + b)
-        if v:
-            return b, v
+        info = go_build_info(root + b)
+        if not info:
+            continue
+        version, modinfo = info
+        if plugin.go_default:
+            got = plugin.go_default(root, b, version, modinfo)
+            if got is None:
+                return None
+            group, source = got
+            return f"{source}, Go-{version} ({b})", group
+        return f"Go-{version} ({b})", go_default_group(version)
     return None
 
 
@@ -180,8 +190,8 @@ def _infer_defaults(by_plugin, libs, root: str = "") -> list[Observation]:
             lib, alg = f"OpenSSH-{versions['OpenSSH']}", openssh_default_kex(versions["OpenSSH"])
         elif plugin.default_kex == "openssl" and versions.get("OpenSSL"):
             lib, alg = f"OpenSSL-{versions['OpenSSL']}", openssl_default_group(versions["OpenSSL"])
-        elif plugin.default_kex == "go" and (found_bin := _go_binary(plugin, root)):
-            lib, alg = f"Go-{found_bin[1]} ({found_bin[0]})", go_default_group(found_bin[1])
+        elif plugin.default_kex == "go" and (found_go := _go_default(plugin, root)):
+            lib, alg = found_go
         else:
             continue
         # Nothing to infer for files that are not loaded, services on loopback only,
@@ -206,7 +216,7 @@ def _infer_defaults(by_plugin, libs, root: str = "") -> list[Observation]:
 def _default(target: str, service: str, alg: str, lib: str) -> Observation:
     if lib.startswith("OpenSSH"):
         reason = "KexAlgorithms not set"
-    elif lib.startswith("Go-"):
+    elif "Go-" in lib:
         reason = "no curves configured; Go crypto/tls defaults of the version the binary was built with"
     else:
         reason = "no key-exchange groups configured; assumes the service uses the system OpenSSL"

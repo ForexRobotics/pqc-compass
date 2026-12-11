@@ -9,6 +9,9 @@
 - Go-based servers: with no curves configured, `local` infers Go's default
   (X25519MLKEM768 from Go 1.24, X25519Kyber768Draft00 in Go 1.23, x25519 before)
   from the Go version in the binary's build info, read without running it.
+  Caddy before 2.9 set its own list (x25519, secp256r1) whatever the Go
+  version: the Caddy version comes from the module info or dpkg, and with
+  neither no default is inferred.
 - CI: `integration-web` runs the distros' Caddy and Traefik's release binary and
   checks the negotiated group against the one `local` infers.
 

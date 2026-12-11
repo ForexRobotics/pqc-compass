@@ -4,8 +4,13 @@
 
 Caddy terminates TLS with Go's crypto/tls (Caddy documentation, `tls` directive):
 - `protocols <min> [<max>]`: default min TLS 1.2, max TLS 1.3; nothing older exists;
-- `curves ...`: with none set, Go's defaults apply (X25519MLKEM768 from Go 1.24,
-  which Caddy 2.10 and later require); the binary's Go version decides that;
+- `curves ...`: with none set, Caddy 2.9 and later leave the choice to Go
+  (Caddy #6542, in the 2.9.0 release notes), so the binary's Go version decides:
+  X25519MLKEM768 from Go 1.24, which Caddy 2.10 and later require. Before 2.9
+  Caddy set its own list, x25519 and secp256r1: Caddy 2.6.2 offers only those
+  even when built with Go 1.24 / 1.25 (Debian 13, Ubuntu 26.04; ci/integration-web.sh).
+  The Caddy version comes from the binary's module info or the dpkg database;
+  when neither tells, no default is inferred;
 - a site serves HTTPS unless every address is `http://...` or port 80.
 Certificates: files named by `tls <cert> <key>` / `load_files`, and the ones Caddy
 obtains itself under its data directory (`.../caddy/certificates/`). Private keys
@@ -19,7 +24,8 @@ import re
 from pathlib import Path
 
 from ..model import KEX, PROTOCOL, Observation
-from .base import ParseResult, Plugin, canon_group, lines, read
+from ..probes.configs import go_default_group
+from .base import ParseResult, Plugin, canon_group, dpkg_version, lines, module_version, read
 
 _VERSIONS = ["TLS1.2", "TLS1.3"]
 _NAME = {"tls1.2": "TLS1.2", "tls1.3": "TLS1.3"}
@@ -148,6 +154,19 @@ def parse(paths: list[Path]) -> ParseResult:
     return result
 
 
+def _vt(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+
+def go_default(root: str, binary: str, go: str, modinfo: str) -> tuple[str, str] | None:
+    caddy = module_version(modinfo, "github.com/caddyserver/caddy/v2") or dpkg_version("caddy", root)
+    if not caddy:
+        return None
+    if _vt(caddy) < (2, 9):
+        return "x25519", f"Caddy-{caddy}"
+    return go_default_group(go), f"Caddy-{caddy}"
+
+
 _DATA = ["/var/lib/caddy/.local/share/caddy", "/root/.local/share/caddy"]
 
 PLUGIN = Plugin(
@@ -158,4 +177,5 @@ PLUGIN = Plugin(
     parse=parse,
     default_kex="go",
     binaries=["/usr/bin/caddy", "/usr/local/bin/caddy"],
+    go_default=go_default,
 )

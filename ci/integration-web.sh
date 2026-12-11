@@ -77,7 +77,7 @@ if len(groups) == 1:
     if g == "X25519MLKEM768":
         check(neg.get(target) == g, f"{service}: negotiates X25519MLKEM768")
     else:
-        check("X25519MLKEM768" not in sup, f"{service}: no X25519MLKEM768 before Go 1.24")
+        check("X25519MLKEM768" not in sup, f"{service}: no X25519MLKEM768 offered, as local infers")
 check(vers == ["TLS1.2", "TLS1.3"], f"{service}: TLS 1.2 and 1.3 by default")
 configured = sorted({f["algorithm"] for f in local["findings"] if f["protocol"] == service
                      and f["category"] == "protocol-version"})

@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from cryptography.x509.oid import NameOID
 
 from pqc_compass.plugins import caddy, traefik
-from pqc_compass.plugins.base import go_version
+from pqc_compass.plugins.base import dpkg_version, go_build_info, go_version, module_version
 from pqc_compass.probes.configs import go_default_group, scan_local
 from pqc_compass.rules import RuleSet
 
@@ -29,12 +29,40 @@ def _write(root: Path, rel: str, text: str | bytes) -> Path:
     return p
 
 
-def _fake_go_binary(version: str) -> bytes:
+def _uvarint(n: int) -> bytes:
+    out = b""
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        if n:
+            out += bytes([b | 0x80])
+        else:
+            return out + bytes([b])
+
+
+def _fake_go_binary(version: str, modinfo: str = "") -> bytes:
     """What `go build` embeds (Go 1.18+): magic, pointer size, flags=2, padding,
     then the version and module info as uvarint-prefixed strings."""
-    v = f"go{version}".encode()
+    v, m = f"go{version}".encode(), modinfo.encode()
     header = b"\xff Go buildinf:" + bytes([8, 2]) + b"\0" * 16
-    return b"\x7fELF" + b"\0" * 4000 + header + bytes([len(v)]) + v + bytes([0]) + b"\0" * 64
+    return (b"\x7fELF" + b"\0" * 4000 + header + _uvarint(len(v)) + v + _uvarint(len(m)) + m
+            + b"\0" * 64)
+
+
+def _caddy_mod(version: str) -> str:
+    return (f"path\tgithub.com/caddyserver/caddy/v2/cmd/caddy\n"
+            f"mod\tgithub.com/caddyserver/caddy/v2\tv{version}\t\n")
+
+
+DPKG_CADDY = """Package: openssl
+Status: install ok installed
+Version: 3.5.1-1
+
+Package: caddy
+Status: install ok installed
+Priority: optional
+Version: 2.6.2-6+b2
+"""
 
 
 def _pem(cn: str) -> bytes:
@@ -56,6 +84,10 @@ def _seen(obs, service):
 
 def test_go_version_from_build_info(tmp_path):
     assert go_version(_write(tmp_path, "caddy", _fake_go_binary("1.24.7"))) == "1.24.7"
+    b = _write(tmp_path, "caddy2", _fake_go_binary("1.25.3", _caddy_mod("2.10.2") + "x" * 300))
+    version, modinfo = go_build_info(b)
+    assert version == "1.25.3"
+    assert module_version(modinfo, "github.com/caddyserver/caddy/v2") == "2.10.2"
     assert go_version(_write(tmp_path, "old", _fake_go_binary("1.21"))) == "1.21"
     assert go_version(_write(tmp_path, "text", "not a binary")) is None
     assert go_version(tmp_path / "missing") is None
@@ -141,7 +173,7 @@ def test_caddy_json(tmp_path):
 
 def test_caddy_local_scan_infers_go_default_and_reads_acme_certs(tmp_path):
     _write(tmp_path, "/etc/caddy/Caddyfile", "example.com {\n    reverse_proxy localhost:8080\n}\n")
-    _write(tmp_path, "/usr/bin/caddy", _fake_go_binary("1.25.3"))
+    _write(tmp_path, "/usr/bin/caddy", _fake_go_binary("1.25.3", _caddy_mod("2.10.2")))
     _write(tmp_path, "/var/lib/caddy/.local/share/caddy/certificates/"
            "acme-v02.api.letsencrypt.org-directory/example.com/example.com.crt", _pem("example.com"))
     _write(tmp_path, "/var/lib/caddy/.local/share/caddy/certificates/"
@@ -149,12 +181,32 @@ def test_caddy_local_scan_infers_go_default_and_reads_acme_certs(tmp_path):
     obs = scan_local(str(tmp_path))
     kex = [o for o in obs if o.protocol == "caddy" and o.category == "key-exchange"]
     assert [(o.algorithm, o.role) for o in kex] == [("X25519MLKEM768", "default")]
-    assert kex[0].detail["inferred_from"] == "Go-1.25.3 (/usr/bin/caddy)"
+    assert kex[0].detail["inferred_from"] == "Caddy-2.10.2, Go-1.25.3 (/usr/bin/caddy)"
     certs = [o for o in obs if o.protocol == "file" and o.target.endswith("example.com.crt")]
     assert certs, "Caddy's own ACME certificate is scanned"
     assert not [o for o in obs if o.target.endswith(".key")]
     levels = {f.observation.algorithm: f.level for f in RULES.evaluate(kex, lang="en")}
     assert levels["X25519MLKEM768"] == "L2"
+
+
+def test_old_caddy_keeps_its_own_curves_whatever_the_go(tmp_path):
+    # Caddy 2.6.2 built with Go 1.24 (Debian 13) offers x25519 / secp256r1 only:
+    # before 2.9 Caddy set its own list (observed in ci/integration-web.sh)
+    _write(tmp_path, "/etc/caddy/Caddyfile", "example.com {\n    reverse_proxy localhost:8080\n}\n")
+    _write(tmp_path, "/usr/bin/caddy", _fake_go_binary("1.24.4"))          # no module info
+    _write(tmp_path, "/var/lib/dpkg/status", DPKG_CADDY)
+    assert dpkg_version("caddy", str(tmp_path)) == "2.6.2"
+    obs = scan_local(str(tmp_path))
+    kex = [o for o in obs if o.protocol == "caddy" and o.category == "key-exchange"]
+    assert [(o.algorithm, o.detail["inferred_from"]) for o in kex] == [
+        ("x25519", "Caddy-2.6.2, Go-1.24.4 (/usr/bin/caddy)")]
+
+
+def test_caddy_version_unknown_infers_nothing(tmp_path):
+    _write(tmp_path, "/etc/caddy/Caddyfile", "example.com {\n    reverse_proxy localhost:8080\n}\n")
+    _write(tmp_path, "/usr/bin/caddy", _fake_go_binary("1.25.3"))
+    obs = scan_local(str(tmp_path))
+    assert not [o for o in obs if o.protocol == "caddy" and o.category == "key-exchange"]
 
 
 def test_caddy_without_binary_infers_nothing(tmp_path):
