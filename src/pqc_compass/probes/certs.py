@@ -62,12 +62,23 @@ def _spki_oid(cert: x509.Certificate) -> str:
 
 
 EXPIRY_WARN_DAYS = 30
+EXPIRY_WARN_SHARE = 1 / 3
 VALIDITY = "validity"
+
+
+def warn_days(lifetime_days: float | None) -> float:
+    """How many days before notAfter a certificate counts as expiring soon:
+    a third of its lifetime, at most EXPIRY_WARN_DAYS and at least one day.
+    A 90-day certificate warns at 30 days, 64-day at 21, 45-day at 15, 6-day at 2.
+    Without notBefore, EXPIRY_WARN_DAYS."""
+    if not lifetime_days or lifetime_days <= 0:
+        return EXPIRY_WARN_DAYS
+    return max(1.0, min(EXPIRY_WARN_DAYS, lifetime_days * EXPIRY_WARN_SHARE))
 
 
 def validity_observation(target: str, protocol: str, desc: dict, role: str,
                          now: datetime | None = None) -> Observation | None:
-    """An expired certificate, or one that expires within EXPIRY_WARN_DAYS.
+    """An expired certificate, or one that expires within warn_days() of its lifetime.
     The date is part of the name ("expired 2026-11-30", "expires 2026-12-20") so
     that reports show it; nothing is reported for a certificate that stays valid."""
     try:
@@ -76,14 +87,28 @@ def validity_observation(target: str, protocol: str, desc: dict, role: str,
         return None
     now = now or datetime.now(timezone.utc)
     days = (not_after - now).total_seconds() / 86400
-    if days > EXPIRY_WARN_DAYS:
+    lifetime = None
+    try:
+        lifetime = (not_after - datetime.fromisoformat(desc["not_before"])).total_seconds() / 86400
+    except (KeyError, TypeError, ValueError):
+        pass
+    if days > warn_days(lifetime):
         return None
     word = "expired" if days < 0 else "expires"
     detail = {"subject": desc.get("subject"), "not_after": desc["not_after"],
               "days_left": int(days // 1), "sha256_fingerprint": desc.get("sha256_fingerprint")}
+    if lifetime:
+        detail["lifetime_days"] = round(lifetime)
     if "path" in desc:
         detail["path"] = desc["path"]
     return Observation(target, protocol, VALIDITY, f"{word} {not_after.date().isoformat()}", role, detail)
+
+
+def _not_before(cert: x509.Certificate) -> str:
+    dt = getattr(cert, "not_valid_before_utc", None)
+    if dt is None:
+        dt = cert.not_valid_before.replace(tzinfo=timezone.utc)
+    return dt.isoformat()
 
 
 def _not_after(cert: x509.Certificate) -> str:
@@ -170,6 +195,7 @@ def describe_certificate(der: bytes) -> dict:
         "signature_algorithm": sig,
         "subject": cert.subject.rfc4514_string(),
         "issuer": cert.issuer.rfc4514_string(),
+        "not_before": _not_before(cert),
         "not_after": _not_after(cert),
         "sha256_fingerprint": hashlib.sha256(der).hexdigest(),
     }

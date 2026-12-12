@@ -43,7 +43,7 @@ toward **diversity you can change**:
 
 Right now: Chrome blocks certificate chains with an ECDSA P-256 CA key from
 2027-03-15. `pqc-compass scan` flags them, along with certificates that have
-expired or expire within 30 days.
+expired or expire soon (the last third of their lifetime, at most 30 days).
 
 ## Levels
 
