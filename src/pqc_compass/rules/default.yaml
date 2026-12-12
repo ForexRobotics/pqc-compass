@@ -25,7 +25,7 @@ scoring:
   supported_L0_weight: 0.8   # a weak option that is merely enabled still invites downgrade
   # Key exchange is exposed to harvest-now-decrypt-later today; signatures only
   # matter once a quantum computer exists (except long-lived roots of trust).
-  category_weight: {key-exchange: 1.0, library: 0.9, certificate: 0.7, signature: 0.6, host-key: 0.7, protocol-version: 1.0, cipher: 1.0}
+  category_weight: {key-exchange: 1.0, library: 0.9, certificate: 0.7, signature: 0.6, host-key: 0.7, protocol-version: 1.0, cipher: 1.0, security-policy: 1.0, security-mode: 1.0}
 
 rules:
   # ---------------------------------------------------------------- certificate validity
@@ -164,6 +164,43 @@ rules:
     level: INFO
     family: protocol
     note: {ja: PQ鍵交換が可能なバージョン（ライブラリの対応が必要）, en: PQ key exchange possible (needs library support), de: "PQ-Schlüsselaustausch möglich (Bibliothek muss ihn unterstützen)"}
+
+  # ---------------------------------------------------------------- OPC UA (OT)
+  # SecurityPolicy of each endpoint GetEndpoints lists (OPC 10000-7 Profiles /
+  # IEC 62541-7:2020). All of them are RSA or ECC today: none is post-quantum.
+  - match: 'None'
+    category: security-policy
+    level: L0
+    family: protocol
+    note: {ja: "セキュリティなしのエンドポイント（署名も暗号化もしない）", en: "endpoint without security (no signing, no encryption)", de: "Endpunkt ohne Sicherheit (weder signiert noch verschlüsselt)"}
+    recommendation: {ja: "None のエンドポイントを無効にし、SignAndEncrypt だけにする", en: "disable the None endpoint and offer SignAndEncrypt only", de: "den None-Endpunkt abschalten und nur SignAndEncrypt anbieten"}
+  # Deprecated in OPC UA 1.04 because SHA-1 is broken (IEC 62541-7:2020,
+  # "deprecated Security Profiles"; reference.opcfoundation.org Part 7 v1.04 6.6.162/6.6.163).
+  - match: '(Basic128Rsa15|Basic256)'
+    category: security-policy
+    level: L0
+    family: classic
+    note: {ja: "OPC UA 1.04 で廃止されたセキュリティポリシー（SHA-1）", en: "security policy deprecated in OPC UA 1.04 (SHA-1)", de: "in OPC UA 1.04 abgekündigte Sicherheitsrichtlinie (SHA-1)"}
+    recommendation: {ja: "無効にし、Aes256_Sha256_RsaPss か Basic256Sha256 にする", en: "disable it; use Aes256_Sha256_RsaPss or Basic256Sha256", de: "abschalten; Aes256_Sha256_RsaPss oder Basic256Sha256 verwenden"}
+  - match: '(Basic256Sha256|Aes128_Sha256_RsaOaep|Aes256_Sha256_RsaPss)'
+    category: security-policy
+    level: L1
+    family: classic
+    note: {ja: "RSA による鍵交換と署名（量子計算機で破られる）", en: "RSA key transport and signatures (broken by a quantum computer)", de: "RSA-Schlüsseltransport und -Signaturen (durch Quantencomputer gebrochen)"}
+    recommendation: {ja: "OPC UA に PQ のポリシーが定まるまでは、PQ 対応のゲートウェイや VPN で包む", en: "until OPC UA defines a PQ policy, wrap it in a PQ-capable gateway or VPN", de: "bis OPC UA eine PQ-Richtlinie festlegt, über ein PQ-fähiges Gateway oder VPN führen"}
+  - match: 'ECC_.*'
+    category: security-policy
+    level: L1
+    family: classic
+    note: {ja: "楕円曲線による鍵交換と署名（量子計算機で破られる）", en: "elliptic-curve key agreement and signatures (broken by a quantum computer)", de: "elliptische Kurven für Schlüsselvereinbarung und Signaturen (durch Quantencomputer gebrochen)"}
+    recommendation: {ja: "OPC UA に PQ のポリシーが定まるまでは、PQ 対応のゲートウェイや VPN で包む", en: "until OPC UA defines a PQ policy, wrap it in a PQ-capable gateway or VPN", de: "bis OPC UA eine PQ-Richtlinie festlegt, über ein PQ-fähiges Gateway oder VPN führen"}
+  # MessageSecurityMode Sign: messages are signed but travel in clear text (OPC 10000-4 MessageSecurityMode).
+  - match: 'mode-Sign'
+    category: security-mode
+    level: L0
+    family: protocol
+    note: {ja: "署名のみで暗号化されない（通信内容が読める）", en: "signed only, not encrypted (traffic is readable)", de: "nur signiert, nicht verschlüsselt (Verkehr ist lesbar)"}
+    recommendation: {ja: "SignAndEncrypt だけにする", en: "offer SignAndEncrypt only", de: "nur SignAndEncrypt anbieten"}
 
   # ---------------------------------------------------------------- classical, weak (L0)
   - match: '(diffie-hellman-group1-sha1|diffie-hellman-group14-sha1|diffie-hellman-group-exchange-sha1)'

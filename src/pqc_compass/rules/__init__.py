@@ -115,7 +115,8 @@ def posture(findings: list[Finding]) -> dict[str, dict]:
         by_target.setdefault(f.observation.target, []).append(f)
     summary = {}
     for target, fs in by_target.items():
-        kex = [f.level for f in fs if f.observation.category == "key-exchange"
+        # OPC UA: the SecurityPolicy of the endpoint a client picks plays the key exchange's part
+        kex = [f.level for f in fs if f.observation.category in ("key-exchange", "security-policy")
                and f.observation.role == "negotiated"]
         for fallback in ("configured", "default"):
             # config files: the first configured group is what clients get; with

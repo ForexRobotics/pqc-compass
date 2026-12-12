@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **OPC UA** (#17): `pqc-compass scan opc.tcp://host:4840` runs the discovery
+  every OPC UA client starts with (Hello, OpenSecureChannel with SecurityPolicy
+  None, GetEndpoints, CloseSecureChannel; no session) and reports each
+  endpoint's security policy (`security-policy`), sign-only endpoints
+  (`security-mode`), and the server certificate. Levels: None, Basic128Rsa15
+  and Basic256 (deprecated in OPC UA 1.04, SHA-1) L0; sign-only L0; RSA and ECC
+  policies L1. The endpoint a client would pick is `negotiated` and sets the
+  target's key-exchange level. `plan` gains `opcua-weak-endpoints` and
+  `watch-opcua-pq`; the CBOM lists policies as protocol assets.
 - New plugins: **Caddy** (Caddyfile sites and JSON config: `protocols`, `curves`,
   certificate files, and the certificates Caddy obtains itself) and **Traefik**
   (TLS options in YAML/TOML: `minVersion`/`maxVersion`, `curvePreferences`,

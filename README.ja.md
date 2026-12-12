@@ -57,6 +57,10 @@ pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://
 # MQTT over TLS（8883）
 pqc-compass scan mqtts://broker.example.com
 
+# OPC UA（4840）：GetEndpoints だけ（セッションは作らない）で、エンドポイントごとの
+# セキュリティポリシーとモード、サーバー証明書を見る
+pqc-compass scan opc.tcp://plc.example.com:4840
+
 # このホストの設定（sshd / nginx / Apache / HAProxy / Caddy / Traefik / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
 # Redis / Valkey / Mosquitto / OpenVPN / strongSwan / WireGuard / OpenSSL）と、OpenSSL・OpenSSHのバージョン
 pqc-compass local

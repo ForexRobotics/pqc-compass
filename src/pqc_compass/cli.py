@@ -21,11 +21,12 @@ from . import __version__
 from .model import LEVEL_ORDER, Observation
 from .output import to_cbom, to_json, to_markdown, to_plan_json, to_plan_markdown
 from .plan import build_plan, progress
-from .probes import configs, ssh, tls
+from .probes import configs, opcua, ssh, tls
 from .probes.certs import scan_cert_files
 from .rules import RuleSet, posture
 
 SSH_PORTS = {22, 2222, 22222}
+OPCUA_PORT = 4840
 
 # scheme -> (default port, STARTTLS dialect or None for TLS from the first byte)
 SCHEMES: dict[str, tuple[int, str | None]] = {
@@ -40,7 +41,8 @@ SCHEMES: dict[str, tuple[int, str | None]] = {
 }
 _SCHEME_BY_PORT = {25: "smtp", 587: "submission", 465: "smtps", 143: "imap", 993: "imaps",
                    110: "pop3", 995: "pop3s", 5432: "postgres", 3306: "mysql",
-                   8883: "mqtts"}
+                   8883: "mqtts", OPCUA_PORT: "opc.tcp"}
+_OWN_PROBE = ("ssh", "opc.tcp")
 
 
 def parse_target(spec: str) -> tuple[str, str, int]:
@@ -49,8 +51,10 @@ def parse_target(spec: str) -> tuple[str, str, int]:
     Accepts host, host:port, [v6]:port and scheme://host[:port] with scheme
     tls (https), ssh, smtp, submission, smtps, imap, imaps, pop3, pop3s.
     Without a scheme, the port decides: 22 SSH, 25/587/143/110 STARTTLS,
-    465/993/995 mail over TLS, 5432 PostgreSQL, 3306 MySQL/MariaDB, anything
-    else TLS. rediss:// is Redis/Valkey over TLS.
+    465/993/995 mail over TLS, 5432 PostgreSQL, 3306 MySQL/MariaDB, 4840 OPC UA,
+    anything else TLS. rediss:// is Redis/Valkey over TLS; opc.tcp:// is OPC UA
+    (a path after the port, as in opc.tcp://plc:4840/server, is kept by
+    target_path()).
     """
     scheme = None
     if "://" in spec:
@@ -58,6 +62,9 @@ def parse_target(spec: str) -> tuple[str, str, int]:
         scheme = scheme.lower()
         if scheme in ("https",):
             scheme = "tls"
+        elif scheme == "opcua":
+            scheme = "opc.tcp"
+        spec = spec.split("/", 1)[0]
     spec = spec.rstrip("/")
     if spec.startswith("["):
         host, _, rest = spec[1:].partition("]")
@@ -69,16 +76,28 @@ def parse_target(spec: str) -> tuple[str, str, int]:
         host, port = spec, None
     if scheme is None:
         scheme = "ssh" if port in SSH_PORTS else _SCHEME_BY_PORT.get(port or 443, "tls")
-    if scheme != "ssh" and scheme not in SCHEMES:
+    if scheme not in _OWN_PROBE and scheme not in SCHEMES:
         raise ValueError(f"unsupported scheme: {scheme}")
     if port is None:
-        port = 22 if scheme == "ssh" else SCHEMES[scheme][0]
+        port = {"ssh": 22, "opc.tcp": OPCUA_PORT}.get(scheme) or SCHEMES[scheme][0]
     return scheme, host, port
 
 
-def _probe_one(scheme: str, host: str, port: int, args) -> tuple[list[Observation], list[str]]:
+def target_path(spec: str) -> str:
+    """The path of a scheme://host:port/path target ("" when there is none)."""
+    if "://" not in spec:
+        return ""
+    rest = spec.split("://", 1)[1]
+    return "/" + rest.split("/", 1)[1] if "/" in rest else ""
+
+
+def _probe_one(scheme: str, host: str, port: int, args,
+               path: str = "") -> tuple[list[Observation], list[str]]:
     if not args.quiet:
-        print(f"[*] {scheme}://{host}:{port}", file=sys.stderr)
+        print(f"[*] {scheme}://{host}:{port}{path}", file=sys.stderr)
+    if scheme == "opc.tcp":
+        orep = opcua.probe_opcua(host, port, path, timeout=args.timeout)
+        return opcua.observations(orep), [f"{orep.target}: {e}" for e in orep.errors]
     if scheme in SCHEMES:
         rep = tls.probe_tls(host, port, timeout=args.timeout, delay=args.delay,
                             scheme=scheme, starttls=SCHEMES[scheme][1])
@@ -92,20 +111,20 @@ def _collect_network(targets: list[str], args) -> tuple[list[Observation], list[
     targets of one host run one after another with --delay between them, so no
     host sees more than one probe at a time. Output keeps the input order."""
     results: list[tuple[list[Observation], list[str]]] = [([], []) for _ in targets]
-    by_host: dict[str, list[tuple[int, str, str, int]]] = {}
+    by_host: dict[str, list[tuple[int, str, str, int, str]]] = {}
     for i, spec in enumerate(targets):
         try:
             scheme, host, port = parse_target(spec)
         except ValueError as e:
             results[i] = ([], [f"{spec}: {e}"])
             continue
-        by_host.setdefault(host.lower().rstrip("."), []).append((i, scheme, host, port))
+        by_host.setdefault(host.lower().rstrip("."), []).append((i, scheme, host, port, target_path(spec)))
 
-    def run_host(jobs: list[tuple[int, str, str, int]]) -> None:
-        for n, (i, scheme, host, port) in enumerate(jobs):
+    def run_host(jobs: list[tuple[int, str, str, int, str]]) -> None:
+        for n, (i, scheme, host, port, path) in enumerate(jobs):
             if n:
                 time.sleep(args.delay)
-            results[i] = _probe_one(scheme, host, port, args)
+            results[i] = _probe_one(scheme, host, port, args, path)
 
     workers = max(1, getattr(args, "workers", 1))
     if workers == 1 or len(by_host) <= 1:

@@ -52,7 +52,10 @@ or a configuration manager. It never changes anything.
    client sends during a handshake: TLS ClientHello, SSH version banner, and
    for mail the plaintext STARTTLS opening (`EHLO` + `STARTTLS`, `a1 STARTTLS`,
    `STLS`), for PostgreSQL the 8-byte `SSLRequest`, and for MySQL/MariaDB the
-   32-byte SSL request packet (no user name, no password). Never
+   32-byte SSL request packet (no user name, no password), and for OPC UA
+   the discovery exchange every client starts with (`HEL`, `OPN` with
+   SecurityPolicy None, `GetEndpoints`, `CLO`: no session, no
+   `CreateSession`/`ActivateSession`, no node read or written). Never
    complete authentication, send exploit payloads, brute-force, fuzz, or
    simulate downgrade or denial-of-service attacks.
 2. **Only the targets the user names.** No CIDR expansion, port sweeps or
@@ -86,6 +89,9 @@ or a configuration manager. It never changes anything.
 - `src/pqc_compass/probes/starttls.py`: the exchange that precedes a ClientHello
   on mail ports (SMTP/IMAP/POP3 STARTTLS) and databases (PostgreSQL SSLRequest,
   MySQL/MariaDB SSL request).
+- `src/pqc_compass/probes/opcua.py`: OPC UA discovery over opc.tcp (Hello,
+  OpenSecureChannel with SecurityPolicy None, GetEndpoints, Close): security
+  policy, mode, SecurityLevel and certificate of each endpoint.
 - `src/pqc_compass/probes/ssh.py`: banner exchange and KEXINIT parser, plus
   the OpenSSH 10 client order used to work out the negotiated KEX.
 - `src/pqc_compass/probes/certs.py`: X.509 description (key type and size,
@@ -119,7 +125,9 @@ or a configuration manager. It never changes anything.
   Postfix and Dovecot and re-checks the facts the mail advice rests on;
   `ci/integration-db.sh` does the same for PostgreSQL, MySQL/MariaDB, Redis and
   Mosquitto; `ci/integration-web.sh` runs Caddy and Traefik and checks the group
-  they negotiate against the Go default `local` infers from their binaries.
+  they negotiate against the Go default `local` infers from their binaries;
+  `ci/integration-opcua.sh` probes an OPC UA test server
+  (`tests/servers/opcua/server.py`, asyncua, CI-only) with every security policy.
 
 ## Your workflow
 
