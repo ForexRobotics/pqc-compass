@@ -237,6 +237,7 @@ class Planner:
         actions += self._databases_pq(upgrade)
         actions += self._ssh_pq(upgrade)
         actions += self._vpn_pq()
+        actions += self._opcua()
         actions += self._restrict_groups(upgrade)
         actions += self._watch()
         fixes = sorted((a for a in actions if a.kind == "fix"), key=lambda a: -a.score)
@@ -473,6 +474,18 @@ class Planner:
                            protocols={"strongswan"})
         if ike:
             out.append(self._make("strongswan-pq-ke", "generic", ike, {}))
+        return out
+
+    def _opcua(self) -> list[Action]:
+        out = []
+        weak = self._select(levels={"L0"}, categories={"security-policy", "security-mode"},
+                            protocols={"opcua"})
+        if weak:
+            out.append(self._make("opcua-weak-endpoints", "generic", weak, {}))
+        used = self._select(levels={"L1"}, categories={"security-policy"}, roles={"negotiated"},
+                            protocols={"opcua"})
+        if used:
+            out.append(self._make("watch-opcua-pq", "generic", used, {}))
         return out
 
     def _restrict_groups(self, upgrade: Action | None) -> list[Action]:

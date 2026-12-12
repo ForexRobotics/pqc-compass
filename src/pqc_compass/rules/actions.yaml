@@ -728,6 +728,72 @@ actions:
       de: "`pqc-compass scan {scan_targets}` zeigt L2-Schlüsselaustausch für SSH"
 
   # ------------------------------------------------------------------ hygiene
+  opcua-weak-endpoints:
+    effort: medium
+    risk: medium
+    title:
+      ja: "OPC UA サーバーの弱いエンドポイントを止める"
+      en: "Turn off weak OPC UA endpoints"
+      de: "Schwache OPC-UA-Endpunkte abschalten"
+    why:
+      ja: "{where} は、セキュリティなし（None）、署名だけで暗号化しない（Sign）、または OPC UA 1.04 で廃止されたポリシー（Basic128Rsa15 / Basic256）のエンドポイントを公開しています（{algs}）。ネットワーク上の誰でも、今すぐ通信を読んだり、弱い接続を選ばせたりできます。"
+      en: "{where} offers endpoints with no security (None), signing without encryption (Sign), or policies deprecated in OPC UA 1.04 (Basic128Rsa15 / Basic256) ({algs}). Anyone on the network can read the traffic today, or steer a client to the weak endpoint."
+      de: "{where} bietet Endpunkte ohne Sicherheit (None), mit Signatur ohne Verschlüsselung (Sign) oder mit in OPC UA 1.04 abgekündigten Richtlinien (Basic128Rsa15 / Basic256) an ({algs}). Jeder im Netz kann den Verkehr heute mitlesen oder einen Client auf den schwachen Endpunkt lenken."
+    variants:
+      generic:
+        ja: |
+          1. 先に、このサーバーにつなぐクライアント（SCADA、HMI、MES、ゲートウェイ）が Basic256Sha256 か Aes256_Sha256_RsaPss の SignAndEncrypt で接続できるかを確かめます。古いクライアントは先にファームウェアを更新します。
+          2. サーバーのセキュリティ設定（製品により「Security policies」「Endpoints」などの画面や設定ファイル）で、None、Sign、Basic128Rsa15、Basic256 のエンドポイントを外し、SignAndEncrypt だけを残します。
+          3. 停止できる時間帯に反映し、全クライアントがつながることを確かめます。
+          探索用に None のエンドポイントがどうしても要る製品では、そのエンドポイントでセッションを作れないよう（GetEndpoints だけに）設定できるかをベンダーに確認してください。
+        en: |
+          1. First check that every client of this server (SCADA, HMI, MES, gateways) can connect with Basic256Sha256 or Aes256_Sha256_RsaPss in SignAndEncrypt mode. Update old clients' firmware first.
+          2. In the server's security settings (a "Security policies" or "Endpoints" page, or a config file, depending on the product), remove the None, Sign, Basic128Rsa15 and Basic256 endpoints and keep SignAndEncrypt only.
+          3. Apply it in a maintenance window and check that every client still connects.
+          If the product needs a None endpoint for discovery, ask the vendor whether sessions on it can be refused (GetEndpoints only).
+        de: |
+          1. Prüfen Sie zuerst, dass alle Clients dieses Servers (SCADA, HMI, MES, Gateways) mit Basic256Sha256 oder Aes256_Sha256_RsaPss im Modus SignAndEncrypt verbinden können. Alte Clients zuerst per Firmware aktualisieren.
+          2. Entfernen Sie in den Sicherheitseinstellungen des Servers (je nach Produkt eine Seite „Security policies“ oder „Endpoints“ oder eine Konfigurationsdatei) die Endpunkte None, Sign, Basic128Rsa15 und Basic256; nur SignAndEncrypt bleibt.
+          3. In einem Wartungsfenster übernehmen und prüfen, dass alle Clients weiter verbinden.
+          Braucht das Produkt einen None-Endpunkt für die Discovery, fragen Sie den Hersteller, ob Sitzungen darauf abgelehnt werden können (nur GetEndpoints).
+    verify:
+      ja: "{scan_targets} で None・mode-Sign・Basic256・Basic128Rsa15 が出なくなる"
+      en: "{scan_targets} no longer lists None, mode-Sign, Basic256 or Basic128Rsa15"
+      de: "{scan_targets} zeigt None, mode-Sign, Basic256 und Basic128Rsa15 nicht mehr"
+
+  watch-opcua-pq:
+    effort: medium
+    risk: low
+    title:
+      ja: "OPC UA の通信を PQ で守る"
+      en: "Protect OPC UA traffic against quantum attacks"
+      de: "OPC-UA-Verkehr gegen Quantenangriffe schützen"
+    why:
+      ja: "{where} が使うセキュリティポリシー（{algs}）は RSA か楕円曲線で、記録された通信は量子計算機ができれば解読されます。OPC UA 1.05 のプロファイルには、まだ PQ のセキュリティポリシーがありません。"
+      en: "The security policy {where} uses ({algs}) is RSA or elliptic-curve based, so recorded traffic can be decrypted once a quantum computer exists. The OPC UA 1.05 profiles define no post-quantum security policy yet."
+      de: "Die Sicherheitsrichtlinie von {where} ({algs}) beruht auf RSA oder elliptischen Kurven; aufgezeichneter Verkehr ist entschlüsselbar, sobald es Quantencomputer gibt. Die Profile von OPC UA 1.05 definieren noch keine Post-Quanten-Richtlinie."
+    variants:
+      generic:
+        ja: |
+          機器そのものを替えずにできる手は、OPC UA の通信を PQ 対応のトンネルで包むことです。
+          1. 経路が工場の外やほかのネットワークを通るところに、PQ の鍵交換を使う VPN（ML-KEM を加えた IPsec、PresharedKey を設定した WireGuard など）か、PQ 対応のゲートウェイを置きます。
+          2. OPC UA 自体は SignAndEncrypt のままにします（トンネルの内側でも二重に守る）。
+          3. 機器の更新計画に、ベンダーの PQ 対応予定を入れておきます。
+        en: |
+          Without replacing the devices, wrap the OPC UA traffic in a post-quantum tunnel.
+          1. Where the path leaves the plant or crosses other networks, put a VPN with post-quantum key exchange (IPsec with ML-KEM, WireGuard with a PresharedKey) or a PQ-capable gateway in front of it.
+          2. Keep OPC UA itself on SignAndEncrypt (protected twice inside the tunnel).
+          3. Put the vendor's PQ roadmap into the device replacement plan.
+        de: |
+          Ohne die Geräte zu tauschen: den OPC-UA-Verkehr durch einen Post-Quanten-Tunnel führen.
+          1. Wo der Weg das Werk verlässt oder andere Netze kreuzt, ein VPN mit Post-Quanten-Schlüsselaustausch (IPsec mit ML-KEM, WireGuard mit PresharedKey) oder ein PQ-fähiges Gateway davorsetzen.
+          2. OPC UA selbst bei SignAndEncrypt belassen (im Tunnel doppelt geschützt).
+          3. Die PQ-Planung des Herstellers in den Geräteersatzplan aufnehmen.
+    verify:
+      ja: "トンネルの鍵交換が `pqc-compass local` で L2 以上になる"
+      en: "`pqc-compass local` shows the tunnel's key exchange at L2 or better"
+      de: "`pqc-compass local` zeigt den Schlüsselaustausch des Tunnels auf L2 oder besser"
+
   wireguard-add-psk:
     effort: medium
     risk: low
