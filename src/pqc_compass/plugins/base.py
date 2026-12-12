@@ -53,6 +53,15 @@ class Plugin:
     """When no key exchange is configured, whose built-in default applies:
     "openssl" (TLS servers) or "openssh"."""
 
+    binaries: list[str] = field(default_factory=list)
+    """For default_kex "go": the service's binary, tried in order. Its Go version
+    (read from the build info, never by running it) decides the default groups."""
+
+    go_default: Callable[[str, str, str, str], tuple[str, str] | None] | None = None
+    """For default_kex "go" when the service sets its own defaults on top of Go's:
+    (root, binary, Go version, module info) -> (group, what it was inferred from),
+    or None when it cannot tell."""
+
     one_config: bool = False
     """All files form one configuration (sshd_config + sshd_config.d): the default
     key exchange is reported once, on the first file, if none of them sets one."""
@@ -109,6 +118,8 @@ _GROUP_ALIASES = {
     "prime256v1": "secp256r1", "p-256": "secp256r1", "p-384": "secp384r1", "p-521": "secp521r1",
     "x25519": "x25519", "x448": "x448", "secp256r1": "secp256r1", "secp384r1": "secp384r1",
     "secp521r1": "secp521r1",
+    # Go crypto/tls names (Caddy, Traefik)
+    "curvep256": "secp256r1", "curvep384": "secp384r1", "curvep521": "secp521r1",
 }
 
 
@@ -168,6 +179,70 @@ def tls_directives(paths: list[Path], product: str, directives: list[tuple[re.Pa
                         result.add_cert(cert, p)   # existence is checked by local (it knows --root)
                 break
     return result
+
+
+_GO_MAGIC = b"\xff Go buildinf:"
+
+
+def go_build_info(path) -> tuple[str, str] | None:
+    """(Go version, module info) a binary was built with, from the build info Go
+    1.18+ embeds (the data `go version -m <binary>` reads). The file is searched,
+    never executed. None for other files and older Go. Module info is "" when the
+    binary was built outside module mode (some distro packages)."""
+    import mmap
+
+    def uvarint(m, pos):
+        n = shift = 0
+        while True:
+            b = m[pos]
+            pos += 1
+            n |= (b & 0x7F) << shift
+            shift += 7
+            if not b & 0x80:
+                return n, pos
+
+    try:
+        with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+            i = m.find(_GO_MAGIC)
+            if i < 0 or not m[i + 15] & 2:         # flags: 2 = inline strings (Go 1.18+)
+                return None
+            n, pos = uvarint(m, i + 32)
+            raw = m[pos:pos + min(n, 64)].decode("ascii", "replace")
+            n, pos = uvarint(m, pos + n)
+            mod = m[pos:pos + min(n, 1 << 20)].decode("utf-8", "replace")
+    except (OSError, ValueError, IndexError):
+        return None
+    mt = re.match(r"go(\d+\.\d+(?:\.\d+)?)", raw)
+    return (mt.group(1), mod) if mt else None
+
+
+def go_version(path) -> str | None:
+    info = go_build_info(path)
+    return info[0] if info else None
+
+
+def module_version(modinfo: str, module: str) -> str | None:
+    """Version of `module` in `go version -m` module info ("v2.10.0" -> "2.10.0")."""
+    for line in modinfo.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0] in ("path", "mod", "dep") and parts[1] == module:
+            v = parts[2].lstrip("v")
+            if re.match(r"\d+\.\d+", v):
+                return v
+    return None
+
+
+def dpkg_version(package: str, root: str = "") -> str | None:
+    """Installed version of a Debian/Ubuntu package ("2.6.2-6" -> "2.6.2"), from
+    /var/lib/dpkg/status; None elsewhere."""
+    text = read(Path(root + "/var/lib/dpkg/status"))
+    for block in text.split("\n\n"):
+        if re.search(rf"^Package: {re.escape(package)}$", block, re.M) and \
+                re.search(r"^Status: .* installed$", block, re.M):
+            mt = re.search(r"^Version: (?:\d+:)?(\d+(?:\.\d+)+)", block, re.M)
+            if mt:
+                return mt.group(1)
+    return None
 
 
 def follow_includes(plugin: Plugin, root: str = "") -> set[str] | None:

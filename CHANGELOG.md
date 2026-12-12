@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- New plugins: **Caddy** (Caddyfile sites and JSON config: `protocols`, `curves`,
+  certificate files, and the certificates Caddy obtains itself) and **Traefik**
+  (TLS options in YAML/TOML: `minVersion`/`maxVersion`, `curvePreferences`,
+  certificate files; acme.json is not read because it holds private keys) (#47).
+- Go-based servers: with no curves configured, `local` infers Go's default
+  (X25519MLKEM768 from Go 1.24, X25519Kyber768Draft00 in Go 1.23, x25519 before)
+  from the Go version in the binary's build info, read without running it.
+  Caddy before 2.9 set its own list (x25519, secp256r1) whatever the Go
+  version: the Caddy version comes from the module info or dpkg, and with
+  neither no default is inferred.
+- CI: `integration-web` runs the distros' Caddy and Traefik's release binary and
+  checks the negotiated group against the one `local` infers.
 - Certificates: "expires soon" now follows the certificate's lifetime: the last
   third of it, at most 30 days (90-day: 30, 64-day: 21, 45-day: 15, 6-day: 2).
   Let's Encrypt issues 64-day certificates from 2027-02-10 and 45-day ones from
