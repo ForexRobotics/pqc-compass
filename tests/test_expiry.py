@@ -72,3 +72,37 @@ def test_valid_certificate_adds_nothing(tmp_path):
 def test_observation_category():
     o = Observation("t", "tls", "validity", "expired 2026-12-03", "in-use")
     assert RULES.match(o).family == "validity"
+
+
+def _desc_life(cn, days_left, lifetime):
+    key = ec.generate_private_key(ec.SECP384R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+    end = NOW + datetime.timedelta(days=days_left)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(1).not_valid_before(end - datetime.timedelta(days=lifetime))
+            .not_valid_after(end).sign(key, hashes.SHA256()))
+    return describe_certificate(cert.public_bytes(Encoding.DER))
+
+
+def test_threshold_follows_lifetime():
+    # (lifetime, warns at days_left <=): 90 -> 30, 64 -> 21, 45 -> 15, 6 -> 2, 398 -> 30
+    for lifetime, edge in ((90, 30), (64, 21), (45, 15), (6, 2), (398, 30)):
+        quiet = validity_observation("t", "tls", _desc_life("a", edge + 0.5, lifetime), "in-use", NOW)
+        assert quiet is None, lifetime
+        hit = validity_observation("t", "tls", _desc_life("b", edge - 0.5, lifetime), "in-use", NOW)
+        assert hit is not None and hit.algorithm.startswith("expires"), lifetime
+        assert hit.detail["lifetime_days"] == lifetime
+
+
+def test_freshly_renewed_short_certificate_is_quiet():
+    # a 64-day certificate renewed two days ago must not be "expiring soon"
+    assert validity_observation("t", "tls", _desc_life("new", 62, 64), "in-use", NOW) is None
+
+
+def test_without_not_before_falls_back_to_30_days():
+    d = _desc("old", 25)
+    d.pop("not_before")
+    assert validity_observation("t", "tls", d, "in-use", NOW) is not None
+    d = _desc("old", 31)
+    d.pop("not_before")
+    assert validity_observation("t", "tls", d, "in-use", NOW) is None

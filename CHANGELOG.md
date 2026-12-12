@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Certificates: "expires soon" now follows the certificate's lifetime: the last
+  third of it, at most 30 days (90-day: 30, 64-day: 21, 45-day: 15, 6-day: 2).
+  Let's Encrypt issues 64-day certificates from 2027-02-10 and 45-day ones from
+  2028-02-16; with a fixed 30 days a freshly renewed certificate would already
+  show as expiring. `validity` findings gain `detail.lifetime_days` (#46).
+
 ## 0.6.1
 
 For integrations (kevward #356 / #357, FR Security Centre):

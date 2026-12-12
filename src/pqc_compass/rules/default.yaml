@@ -42,7 +42,7 @@ rules:
     category: validity
     level: INFO
     family: validity
-    note: {ja: "証明書の有効期限まで30日を切っている", en: "certificate expires within 30 days", de: "Zertifikat läuft in weniger als 30 Tagen ab"}
+    note: {ja: "証明書の有効期限が近い（有効期間の残り3分の1、最長30日）", en: "certificate expires soon (last third of its lifetime, at most 30 days)", de: "Zertifikat läuft bald ab (letztes Drittel der Laufzeit, höchstens 30 Tage)"}
     recommendation: {ja: "自動更新が動いているか確認する", en: "check that automatic renewal works", de: "prüfen, ob die automatische Erneuerung funktioniert"}
 
   # ---------------------------------------------------------------- non-lattice PQ (L3)
