@@ -87,6 +87,10 @@ pqc-compass scan postgres://db.example.com mysql://db.example.com:3306 rediss://
 # MQTT over TLS (8883)
 pqc-compass scan mqtts://broker.example.com
 
+# OPC UA (4840): GetEndpoints only, no session: security policy and mode of each
+# endpoint and the server certificate
+pqc-compass scan opc.tcp://plc.example.com:4840
+
 # this host: sshd / nginx / Apache / HAProxy / Caddy / Traefik / Postfix / Dovecot / PostgreSQL / MySQL / MariaDB /
 # Redis / Valkey / Mosquitto / OpenVPN / strongSwan / WireGuard / OpenSSL config and library versions
 # (Ubuntu, Debian, Alpine and RHEL-family default paths)

@@ -68,7 +68,7 @@ def _quantum_level(f: Finding) -> int:
 def to_cbom(findings: list[Finding]) -> str:
     groups: dict[tuple[str, str], list[Finding]] = {}
     for f in findings:
-        if f.observation.category in ("note", "validity"):    # not a cryptographic asset
+        if f.observation.category in ("note", "validity", "security-mode"):  # not a cryptographic asset
             continue
         groups.setdefault((f.observation.category, f.observation.algorithm), []).append(f)
 
@@ -81,6 +81,10 @@ def to_cbom(findings: list[Finding]) -> str:
             proto, _, ver = alg.partition("TLS")
             comp["cryptoProperties"] = {"assetType": "protocol",
                                         "protocolProperties": {"type": "tls", "version": ver or alg}}
+        elif cat == "security-policy":                  # OPC UA SecurityPolicy (a protocol profile)
+            comp["name"] = f"OPC UA SecurityPolicy {alg}"
+            comp["cryptoProperties"] = {"assetType": "protocol", "protocolProperties": {
+                "type": "other", "version": alg}}
         elif cat == CERTIFICATE:
             d = top.observation.detail
             comp["cryptoProperties"] = {"assetType": "certificate", "certificateProperties": {

@@ -14,7 +14,7 @@ def fake_probe(log):
     active: dict[str, int] = {}
     lock = threading.Lock()
 
-    def probe(scheme, host, port, args):
+    def probe(scheme, host, port, args, path=""):
         with lock:
             active[host] = active.get(host, 0) + 1
             log["max_per_host"] = max(log.get("max_per_host", 0), active[host])
