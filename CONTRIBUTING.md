@@ -5,6 +5,18 @@ non-negotiable rules) and **[README.md](README.md)** (what it does) first. This
 file is the **how to contribute** guide: rules, probes, config parsers,
 AI-assisted prompts, the CLA, and the dev loop.
 
+## Before you start: claim the issue
+
+Comment on the issue you want to work on (for example "I'd like to take
+this") and wait until a maintainer assigns it to you. An issue with an
+assignee is taken: pick another one, or ask in the issue whether help is
+wanted. If there is no issue yet for what you want to do, open one first.
+Two people building the same thing in parallel wastes someone's work; we
+would rather point you at something nobody else is doing.
+
+If you are assigned but can no longer continue, say so in the issue so it can
+be handed on.
+
 ## The three most useful contributions
 
 ### 1. A rule: teach PQC Compass about an algorithm
@@ -165,6 +177,8 @@ file:
 
 - **Handshakes only, named targets only, never private keys, never changes
   anything.** See the hard rules in [AGENTS.md](AGENTS.md).
+- **Claim the issue before you start** (see above), and link it from your PR
+  (`Closes #N`).
 - **No new runtime dependencies** without discussion.
 - **Do not break the JSON contract** ([docs/json-schema.md](docs/json-schema.md)).
 
