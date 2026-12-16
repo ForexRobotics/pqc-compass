@@ -131,6 +131,11 @@ or a configuration manager. It never changes anything.
 
 ## Your workflow
 
+Before writing code, make sure the issue is assigned to the human you work
+for (or ask them to comment on it and get it assigned): an issue with another
+assignee is already being worked on. See "Before you start" in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]'
