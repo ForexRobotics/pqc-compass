@@ -17,6 +17,11 @@ Alternatively, email **security@forexrobotics.jp** with:
 - steps to reproduce (a minimal PoC if possible),
 - the PQC Compass version (`pqc-compass --version`) and OS.
 
+Please **start the subject line with `[VULN]`** (for example
+`[VULN] crash on a crafted certificate`). security@ receives a lot of spam, so
+mail without this tag gets no automatic acknowledgement and is only reviewed
+in batches later.
+
 We aim to acknowledge reports within **5 business days** and to agree a
 disclosure timeline with you. We support coordinated disclosure and will credit
 reporters who wish to be named.
