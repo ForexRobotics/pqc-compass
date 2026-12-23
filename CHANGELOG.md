@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - Plan JSON: `lang` (the `--lang` the texts are in), `actions[].variant` (the
   service the steps are for: `postfix`, `nginx`, ...), and `actions[].i18n`
