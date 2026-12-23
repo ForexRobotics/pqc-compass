@@ -122,7 +122,7 @@ actions:
           Übernehmen: OpenVPN neu starten (z. B. `sudo systemctl restart openvpn-server@server`).
       openssl:
         ja: |
-          {where} の `MinProtocol` を `TLSv1.2` にします。この設定を読むすべてのプログラムに効くので、影響範囲を確認してから変更してください。
+          {where} に `MinProtocol = TLSv1.2` を設定します。この設定を読むすべてのプログラムに効くので、影響範囲を確認してから変更してください。
         en: |
           In {where}, set `MinProtocol = TLSv1.2`. Every program that reads this file is affected, so check who uses it first.
         de: |

@@ -325,13 +325,14 @@ def to_plan_markdown(actions, findings, posture_map, prog, errors, lang: str = "
     return "\n".join(out).rstrip() + "\n"
 
 
-def to_plan_json(actions, findings, posture_map, prog, errors) -> str:
+def to_plan_json(actions, findings, posture_map, prog, errors, lang: str | None = None) -> str:
     """Plan JSON. It also carries the findings, so it can be used as --previous."""
     return json.dumps({
         "schema_version": JSON_SCHEMA_VERSION,
         "kind": "plan",
         "tool": {"name": "pqc-compass", "version": __version__},
         "generated": _now(),
+        "lang": lang,
         "summary": dict(Counter(f.level for f in findings)),
         "posture": posture_map,
         "actions": [a.to_dict() for a in actions],
