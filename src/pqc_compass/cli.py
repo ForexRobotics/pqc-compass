@@ -288,7 +288,8 @@ def main(argv: list[str] | None = None) -> int:
     post = posture(findings)
 
     if args.cmd == "plan":
-        actions = build_plan(findings, args.lang, args.actions)
+        actions = build_plan(findings, args.lang, args.actions,
+                             all_langs=LANGS if args.format == "json" else ())
         prog = None
         if args.previous:
             # A missing or broken previous report must not stop today's plan:
@@ -298,7 +299,8 @@ def main(argv: list[str] | None = None) -> int:
             except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
                 errors.append(f"--previous {args.previous}: unreadable ({type(e).__name__}); "
                               "no progress shown")
-        text = (to_plan_json(actions, findings, post, prog, errors) if args.format == "json"
+        text = (to_plan_json(actions, findings, post, prog, errors, lang=args.lang)
+                if args.format == "json"
                 else to_plan_markdown(actions, findings, post, prog, errors, lang=args.lang))
     elif args.format == "json":
         text = to_json(findings, post, errors)

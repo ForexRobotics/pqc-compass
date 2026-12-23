@@ -51,11 +51,14 @@ next run as `--previous`, plus:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `kind` | string | `"plan"` |
+| `lang` | string | the `--lang` the texts were written in (`en`, `ja`, `de`) |
 | `actions[]` | array | ordered: `kind` `fix` first by value, then `watch` |
 | `actions[].id` | string | stable identifier from `rules/actions.yaml`, e.g. `os-upgrade-for-pq` |
-| `actions[].title`, `why`, `steps` | string | Markdown, in the report language |
-| `actions[].verify` | string[] | checks to run afterwards |
-| `actions[].effort`, `risk` | string | `low`, `medium`, `high` |
+| `actions[].variant` | string | which service the steps are written for: `postfix`, `nginx`, `apache`, `dovecot`, `openssl`, ..., or `generic`. One `id` can appear once per variant (TLS 1.0/1.1 in Postfix and in nginx are two actions) |
+| `actions[].title`, `why`, `steps` | string | Markdown, in the `--lang` language (`lang` above) |
+| `actions[].verify` | string[] | checks to run afterwards, same language |
+| `actions[].i18n` | object | the same four texts in every language, `{"en": {"title", "why", "steps", "verify"}, "ja": {...}, "de": {...}}`; JSON output only. A language whose text is missing is left out (the console then falls back to `title` etc.) |
+| `actions[].effort`, `risk` | string | codes `low`, `medium`, `high`, never translated |
 | `actions[].score` | number | ordering value |
 | `actions[].after` | string or null | id of an action that must be done first |
 | `actions[].targets`, `findings` | array | what the action addresses |
@@ -75,6 +78,29 @@ earliest date):
 | `replace-p256-ca-chain` | 2027-03-15, Chrome stops trusting chains with an ECDSA P-256 CA key |
 
 `tests/test_contract.py` fails if either id disappears from `rules/actions.yaml`.
+
+These `id` + `variant` pairs are what kevward's remediation (applied from FR
+Security Centre) is tied to; they are kept like the ids above:
+
+| `id` | `variant` | What it does |
+| --- | --- | --- |
+| `disable-legacy-tls` | `postfix` | Postfix: refuse TLS 1.0 and 1.1 (`smtpd_tls_protocols` and `smtpd_tls_mandatory_protocols` = `>=TLSv1.2`) |
+| `postfix-pq-curves` | `generic` | Postfix: put X25519MLKEM768 first in `tls_eecdh_auto_curves` |
+| `enable-pq-groups` | `nginx` | nginx: put X25519MLKEM768 first in `ssl_ecdh_curve`, or remove the line so OpenSSL 3.5's default applies |
+
+`tests/test_actions_i18n.py` fails if any of these pairs stops being produced
+for a Postfix + nginx host, or if a command in `steps` differs between
+languages.
+
+### Language of the action texts
+
+`title`, `why`, `steps` and `verify` follow `--lang`, like `note` and
+`recommendation` in `findings[]`; every action has en, ja and de texts. Values
+taken from the host (versions, file paths, line numbers, domain names) are the
+same in every language. Commands and configuration lines are in backticks and
+are never translated, except a `<placeholder>` the reader replaces
+(`<your-domain>`, `<自分のドメイン>`). With `-f json`, `i18n` carries all three
+languages, so a console can follow its own language instead of the host's.
 
 ### Running it from another tool
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Plan JSON: `lang` (the `--lang` the texts are in), `actions[].variant` (the
+  service the steps are for: `postfix`, `nginx`, ...), and `actions[].i18n`
+  with `title`/`why`/`steps`/`verify` in en, ja and de, so a console can show
+  the plan in its own language. The ids kevward's remediation acts on
+  (`disable-legacy-tls`+`postfix`, `postfix-pq-curves`, `enable-pq-groups`+`nginx`)
+  are listed in docs/json-schema.md and kept stable. A test checks that commands
+  in the steps are identical in every language; one Japanese OpenSSL line that
+  split `MinProtocol = TLSv1.2` was fixed.
 - **OPC UA** (#17): `pqc-compass scan opc.tcp://host:4840` runs the discovery
   every OPC UA client starts with (Hello, OpenSecureChannel with SecurityPolicy
   None, GetEndpoints, CloseSecureChannel; no session) and reports each

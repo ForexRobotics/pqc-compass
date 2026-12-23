@@ -65,10 +65,20 @@ class Action:
     findings: list[Finding] = field(default_factory=list)
     score: float = 0.0
     order_after: str | None = None   # id of an action that must come first
+    variant: str = "generic"         # which service the steps are written for
+    i18n: dict[str, dict] = field(default_factory=dict)
+
+    def key(self) -> tuple:
+        """What identifies this action across languages."""
+        return (self.id, self.variant, tuple(sorted({f.observation.target for f in self.findings})))
+
+    def texts(self) -> dict:
+        return {"title": self.title, "why": self.why, "steps": self.steps, "verify": self.verify}
 
     def to_dict(self) -> dict:
-        return {
-            "id": self.id, "kind": self.kind, "title": self.title, "why": self.why,
+        d = {
+            "id": self.id, "variant": self.variant, "kind": self.kind,
+            "title": self.title, "why": self.why,
             "steps": self.steps, "verify": self.verify, "effort": self.effort, "risk": self.risk,
             "score": self.score, "after": self.order_after,
             "targets": sorted({f.observation.target for f in self.findings}),
@@ -76,6 +86,9 @@ class Action:
                           "algorithm": f.observation.algorithm, "role": f.observation.role,
                           "level": f.level} for f in self.findings],
         }
+        if self.i18n:
+            d["i18n"] = self.i18n
+        return d
 
 
 class Catalogue:
@@ -188,6 +201,7 @@ class Planner:
         spec = self.cat.actions[action_id]
         variants = spec.get("variants", {})
         body = variants.get(variant) or variants.get("generic") or {}
+        used = variant if variants.get(variant) else "generic"
         values = {"where": _where(fs, self.lang), "algs": _algs(fs),
                   "scan_targets": self.scan_targets, "prefix": "", **values}
         verify_text = _fill(self.cat.t(spec.get("verify", {})), values)
@@ -203,6 +217,7 @@ class Planner:
             effort=effort, risk=risk,
             effort_label=self.cat.label(effort), risk_label=self.cat.label(risk),
             findings=fs, score=round(score * EFFORT_WEIGHT.get(effort, 1.0), 1),
+            variant=used,
         )
 
     def _select(self, *, levels=None, categories=None, roles=None, protocols=None,
@@ -526,8 +541,22 @@ class Planner:
         return out
 
 
-def build_plan(findings: list[Finding], lang: str, actions_path: str | None = None) -> list[Action]:
-    return Planner(findings, Catalogue.load(lang, actions_path)).build()
+def build_plan(findings: list[Finding], lang: str, actions_path: str | None = None,
+               all_langs: tuple[str, ...] = ()) -> list[Action]:
+    """The plan in `lang`. With `all_langs`, each action also carries its texts
+    (title, why, steps, verify) in every one of those languages under `i18n`."""
+    actions = Planner(findings, Catalogue.load(lang, actions_path)).build()
+    if all_langs:
+        by_lang = {other: {a.key(): a for a in Planner(findings, Catalogue.load(other, actions_path)).build()}
+                   for other in all_langs if other != lang}
+        for a in actions:
+            a.i18n = {lang: a.texts()}
+            for other, found in by_lang.items():
+                twin = found.get(a.key())
+                if twin is not None:
+                    a.i18n[other] = twin.texts()
+            a.i18n = {k: a.i18n[k] for k in all_langs if k in a.i18n}
+    return actions
 
 
 # --- progress against a previous report ----------------------------------------------
