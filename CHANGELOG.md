@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `os-upgrade-for-pq`: Ubuntu LTS and Debian upgrade one release at a time, so
+  from Ubuntu 22.04 (or Debian 11) the steps now say it takes two upgrades and
+  name them (Ubuntu 24.04 → Ubuntu 26.04), with a reboot and service check
+  after each. Before, they read as if one `do-release-upgrade` reached 26.04.
+
 ## 0.7.0
 
 - Plan JSON: `lang` (the `--lang` the texts are in), `actions[].variant` (the

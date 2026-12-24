@@ -398,30 +398,30 @@ actions:
         ja: |
           1. 先に検証用のサーバー（ステージング）で試し、バックアップかスナップショットを取ります。
           2. `sudo apt update && sudo apt full-upgrade` で今のリリースを最新にします。
-          3. `sudo do-release-upgrade` で {os_to} に上げます。新しいリリースが案内されない場合は、`/etc/update-manager/release-upgrades` が `Prompt=lts` になっているか確認します。
+          3. `sudo do-release-upgrade` で {os_to} に上げます。{hops_note}新しいリリースが案内されない場合は、`/etc/update-manager/release-upgrades` が `Prompt=lts` になっているか確認します。
           4. 再起動後、nginx・sshd などのサービスが動いていることを確認します。
         en: |
           1. Try it on a staging host first, and take a backup or snapshot.
           2. Bring the current release up to date: `sudo apt update && sudo apt full-upgrade`
-          3. Upgrade: `sudo do-release-upgrade`. If no new release is offered, check that `/etc/update-manager/release-upgrades` says `Prompt=lts`.
+          3. Upgrade: `sudo do-release-upgrade`.{hops_note} If no new release is offered, check that `/etc/update-manager/release-upgrades` says `Prompt=lts`.
           4. After the reboot, check that nginx, sshd and your other services are running.
         de: |
           1. Probieren Sie es zuerst auf einem Testsystem aus und legen Sie eine Sicherung oder einen Snapshot an.
           2. Bringen Sie die aktuelle Version auf den neuesten Stand: `sudo apt update && sudo apt full-upgrade`
-          3. Aktualisieren: `sudo do-release-upgrade`. Wird keine neue Version angeboten, prüfen Sie, ob in `/etc/update-manager/release-upgrades` `Prompt=lts` steht.
+          3. Aktualisieren: `sudo do-release-upgrade`.{hops_note} Wird keine neue Version angeboten, prüfen Sie, ob in `/etc/update-manager/release-upgrades` `Prompt=lts` steht.
           4. Prüfen Sie nach dem Neustart, ob nginx, sshd und Ihre anderen Dienste laufen.
       debian:
         ja: |
           1. 先に検証用のサーバーで試し、バックアップかスナップショットを取ります。
-          2. {os_to} のリリースノートの「アップグレード」の章に沿って、APTのソースを新しいリリース名に変え、`sudo apt update && sudo apt full-upgrade` を実行します。
+          2. {os_to} のリリースノートの「アップグレード」の章に沿って、APTのソースを新しいリリース名に変え、`sudo apt update && sudo apt full-upgrade` を実行します。{hops_note}
           3. 再起動後、サービスが動いていることを確認します。
         en: |
           1. Try it on a staging host first, and take a backup or snapshot.
-          2. Follow the upgrade chapter of the {os_to} release notes: point APT at the new release, then `sudo apt update && sudo apt full-upgrade`.
+          2. Follow the upgrade chapter of the {os_to} release notes: point APT at the new release, then `sudo apt update && sudo apt full-upgrade`.{hops_note}
           3. After the reboot, check that your services are running.
         de: |
           1. Probieren Sie es zuerst auf einem Testsystem aus und legen Sie eine Sicherung oder einen Snapshot an.
-          2. Folgen Sie dem Upgrade-Kapitel der Versionshinweise zu {os_to}: APT auf die neue Version umstellen, dann `sudo apt update && sudo apt full-upgrade`.
+          2. Folgen Sie dem Upgrade-Kapitel der Versionshinweise zu {os_to}: APT auf die neue Version umstellen, dann `sudo apt update && sudo apt full-upgrade`.{hops_note}
           3. Prüfen Sie nach dem Neustart, ob Ihre Dienste laufen.
       alpine:
         ja: |
