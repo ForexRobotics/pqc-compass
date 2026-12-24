@@ -93,3 +93,26 @@ def test_commands_identical_in_every_language_across_the_catalogue():
 
     walk(cat.get("actions", {}), "actions")
     assert not bad, bad[:3]
+
+
+def _upgrade(os_version: str, lang: str, os_id: str = "ubuntu"):
+    ng = "file:///etc/nginx/nginx.conf"
+    obs = [
+        Observation("local", "os", "os", f"{os_id}-{os_version}", "installed",
+                    {"id": os_id, "version_id": os_version, "pretty_name": f"{os_id} {os_version}"}),
+        Observation("local", "openssl", "library", "OpenSSL-3.0.2", "installed", {}),
+        Observation(ng, "nginx", KEX, "x25519", "default", {"inferred_from": "OpenSSL-3.0.2"}),
+    ]
+    plan = build_plan(RuleSet.load().evaluate(obs, lang=lang), lang)
+    return next(a for a in plan if a.id == "os-upgrade-for-pq")
+
+
+def test_os_upgrade_names_every_hop():
+    # Ubuntu LTS upgrades go to the next LTS only: 22.04 -> 24.04 -> 26.04
+    for lang, word in (("ja", "2 回"), ("en", "2 upgrades"), ("de", "2 Upgrades")):
+        a = _upgrade("22.04", lang)
+        assert word in a.steps and "Ubuntu 24.04 → Ubuntu 26.04" in a.steps, (lang, a.steps)
+    one = _upgrade("24.04", "en")
+    assert "upgrades:" not in one.steps and "release-upgrade`. If" in one.steps
+    deb = _upgrade("11", "en", "debian")
+    assert "Debian 12 → Debian 13" in deb.steps

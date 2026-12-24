@@ -142,11 +142,20 @@ class Host:
 # Words the code itself puts into action texts, by report language.
 _WORDS = {
     "ja": {"line": "（{n}行目）", "sep": "、", "your_domain": "<自分のドメイン>",
-           "this_os": "このサーバーのOS", "a_release": "OpenSSL 3.5 以上を含むリリース"},
+           "this_os": "このサーバーのOS", "a_release": "OpenSSL 3.5 以上を含むリリース",
+           "hops": ("一度に上げられるのは次のリリースまでなので、{path} の順に {n} 回上げます。"
+                    "1回ごとに再起動してサービスを確認し、次に進みます。"),
+           "arrow": " → "},
     "en": {"line": " (line {n})", "sep": ", ", "your_domain": "<your-domain>",
-           "this_os": "this host's OS", "a_release": "a release with OpenSSL 3.5+"},
+           "this_os": "this host's OS", "a_release": "a release with OpenSSL 3.5+",
+           "hops": (" Each upgrade only goes to the next release, so this takes {n} upgrades: {path}."
+                    " Reboot and check your services after each one before going on."),
+           "arrow": " → "},
     "de": {"line": " (Zeile {n})", "sep": ", ", "your_domain": "<ihre-domain>",
-           "this_os": "das Betriebssystem dieses Hosts", "a_release": "eine Version mit OpenSSL 3.5+"},
+           "this_os": "das Betriebssystem dieses Hosts", "a_release": "eine Version mit OpenSSL 3.5+",
+           "hops": (" Jedes Upgrade führt nur zur nächsten Version, es sind also {n} Upgrades: {path}."
+                    " Nach jedem neu starten und die Dienste prüfen, bevor es weitergeht."),
+           "arrow": " → "},
 }
 
 
@@ -381,6 +390,16 @@ class Planner:
         variant = h.os_id if (target and older) else "generic"
         name = {"ubuntu": "Ubuntu", "debian": "Debian", "alpine": "Alpine"}.get(h.os_id or "", h.os_id or "")
         known = variant != "generic"
+        # Ubuntu LTS and Debian go one release at a time (do-release-upgrade offers
+        # the next LTS only; Debian supports upgrades from the previous release only).
+        hops = []
+        if known and h.os_id in ("ubuntu", "debian"):
+            hops = sorted((v for v in releases if _version(h.os_version) < _version(v) <= _version(to_key)),
+                          key=_version)
+        hops_note = ""
+        if len(hops) > 1:
+            path = _w(self.lang, "arrow").join(f"{name} {v}" for v in hops)
+            hops_note = _w(self.lang, "hops").format(n=len(hops), path=path)
         values = {
             "os_from": h.os_pretty or _w(self.lang, "this_os"),
             "os_to": f"{name} {to_key}" if known else _w(self.lang, "a_release"),
@@ -389,6 +408,7 @@ class Planner:
             "openssl_to": target.get("openssl", "3.5+") if known else "3.5+",
             "openssh_to": target.get("openssh", "10+") if known else "10+",
             "kex": kex,
+            "hops_note": hops_note,
         }
         return self._make("os-upgrade-for-pq", variant, fs, values)
 
