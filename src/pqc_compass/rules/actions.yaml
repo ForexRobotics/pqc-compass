@@ -397,32 +397,44 @@ actions:
       ubuntu:
         ja: |
           1. 先に検証用のサーバー（ステージング）で試し、バックアップかスナップショットを取ります。
-          2. `sudo apt update && sudo apt full-upgrade` で今のリリースを最新にします。
-          3. `sudo do-release-upgrade` で {os_to} に上げます。{hops_note}新しいリリースが案内されない場合は、`/etc/update-manager/release-upgrades` が `Prompt=lts` になっているか確認します。
-          4. 再起動後、nginx・sshd などのサービスが動いていることを確認します。
+          2. kevward を使っている場合は、`kevward upgrade-check --save` で更新の前に影響を確かめ、今の状態を記録します。
+          3. `sudo apt update && sudo apt full-upgrade` で今のリリースを最新にします。
+          4. `sudo do-release-upgrade` で {os_to} に上げます。{hops_note}新しいリリースが案内されない場合は、`/etc/update-manager/release-upgrades` が `Prompt=lts` になっているか確認します。
+          5. 再起動後、nginx・sshd などのサービスが動いていることを確認します。kevward を使っている場合は `kevward upgrade-check --after` で更新前の記録と比べます。
+          6. PQC Compass をもう一度走らせ、鍵交換が X25519MLKEM768 になったことを確かめます。
         en: |
           1. Try it on a staging host first, and take a backup or snapshot.
-          2. Bring the current release up to date: `sudo apt update && sudo apt full-upgrade`
-          3. Upgrade: `sudo do-release-upgrade`.{hops_note} If no new release is offered, check that `/etc/update-manager/release-upgrades` says `Prompt=lts`.
-          4. After the reboot, check that nginx, sshd and your other services are running.
+          2. If you use kevward, check the impact and record the current state before upgrading: `kevward upgrade-check --save`
+          3. Bring the current release up to date: `sudo apt update && sudo apt full-upgrade`
+          4. Upgrade: `sudo do-release-upgrade`.{hops_note} If no new release is offered, check that `/etc/update-manager/release-upgrades` says `Prompt=lts`.
+          5. After the reboot, check that nginx, sshd and your other services are running. With kevward, compare against the saved state: `kevward upgrade-check --after`
+          6. Run PQC Compass again and check that the key exchange is now X25519MLKEM768.
         de: |
           1. Probieren Sie es zuerst auf einem Testsystem aus und legen Sie eine Sicherung oder einen Snapshot an.
-          2. Bringen Sie die aktuelle Version auf den neuesten Stand: `sudo apt update && sudo apt full-upgrade`
-          3. Aktualisieren: `sudo do-release-upgrade`.{hops_note} Wird keine neue Version angeboten, prüfen Sie, ob in `/etc/update-manager/release-upgrades` `Prompt=lts` steht.
-          4. Prüfen Sie nach dem Neustart, ob nginx, sshd und Ihre anderen Dienste laufen.
+          2. Wenn Sie kevward nutzen, prüfen Sie vor dem Upgrade die Auswirkungen und halten Sie den aktuellen Zustand fest: `kevward upgrade-check --save`
+          3. Bringen Sie die aktuelle Version auf den neuesten Stand: `sudo apt update && sudo apt full-upgrade`
+          4. Aktualisieren: `sudo do-release-upgrade`.{hops_note} Wird keine neue Version angeboten, prüfen Sie, ob in `/etc/update-manager/release-upgrades` `Prompt=lts` steht.
+          5. Prüfen Sie nach dem Neustart, ob nginx, sshd und Ihre anderen Dienste laufen. Mit kevward vergleichen Sie mit dem gespeicherten Zustand: `kevward upgrade-check --after`
+          6. Führen Sie PQC Compass erneut aus und prüfen Sie, ob der Schlüsselaustausch jetzt X25519MLKEM768 ist.
       debian:
         ja: |
           1. 先に検証用のサーバーで試し、バックアップかスナップショットを取ります。
-          2. {os_to} のリリースノートの「アップグレード」の章に沿って、APTのソースを新しいリリース名に変え、`sudo apt update && sudo apt full-upgrade` を実行します。{hops_note}
-          3. 再起動後、サービスが動いていることを確認します。
+          2. kevward を使っている場合は、`kevward upgrade-check --save` で更新の前に影響を確かめ、今の状態を記録します。
+          3. {os_to} のリリースノートの「アップグレード」の章に沿って、APTのソースを新しいリリース名に変え、`sudo apt update && sudo apt full-upgrade` を実行します。{hops_note}
+          4. 再起動後、サービスが動いていることを確認します。kevward を使っている場合は `kevward upgrade-check --after` で更新前の記録と比べます。
+          5. PQC Compass をもう一度走らせ、鍵交換が X25519MLKEM768 になったことを確かめます。
         en: |
           1. Try it on a staging host first, and take a backup or snapshot.
-          2. Follow the upgrade chapter of the {os_to} release notes: point APT at the new release, then `sudo apt update && sudo apt full-upgrade`.{hops_note}
-          3. After the reboot, check that your services are running.
+          2. If you use kevward, check the impact and record the current state before upgrading: `kevward upgrade-check --save`
+          3. Follow the upgrade chapter of the {os_to} release notes: point APT at the new release, then `sudo apt update && sudo apt full-upgrade`.{hops_note}
+          4. After the reboot, check that your services are running. With kevward, compare against the saved state: `kevward upgrade-check --after`
+          5. Run PQC Compass again and check that the key exchange is now X25519MLKEM768.
         de: |
           1. Probieren Sie es zuerst auf einem Testsystem aus und legen Sie eine Sicherung oder einen Snapshot an.
-          2. Folgen Sie dem Upgrade-Kapitel der Versionshinweise zu {os_to}: APT auf die neue Version umstellen, dann `sudo apt update && sudo apt full-upgrade`.{hops_note}
-          3. Prüfen Sie nach dem Neustart, ob Ihre Dienste laufen.
+          2. Wenn Sie kevward nutzen, prüfen Sie vor dem Upgrade die Auswirkungen und halten Sie den aktuellen Zustand fest: `kevward upgrade-check --save`
+          3. Folgen Sie dem Upgrade-Kapitel der Versionshinweise zu {os_to}: APT auf die neue Version umstellen, dann `sudo apt update && sudo apt full-upgrade`.{hops_note}
+          4. Prüfen Sie nach dem Neustart, ob Ihre Dienste laufen. Mit kevward vergleichen Sie mit dem gespeicherten Zustand: `kevward upgrade-check --after`
+          5. Führen Sie PQC Compass erneut aus und prüfen Sie, ob der Schlüsselaustausch jetzt X25519MLKEM768 ist.
       alpine:
         ja: |
           1. 先に検証用の環境で試し、バックアップを取ります（コンテナならイメージを {os_to} 以降で作り直すのが簡単です）。

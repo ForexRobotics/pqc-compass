@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `os-upgrade-for-pq` (Ubuntu, Debian): the steps now point to kevward's
+  `kevward upgrade-check --save` before the upgrade and
+  `kevward upgrade-check --after` after it (services stopped, failed units,
+  apt sources disabled by the upgrade), and end with running PQC Compass again
+  to check that the key exchange is X25519MLKEM768.
 - `os-upgrade-for-pq`: Ubuntu LTS and Debian upgrade one release at a time, so
   from Ubuntu 22.04 (or Debian 11) the steps now say it takes two upgrades and
   name them (Ubuntu 24.04 → Ubuntu 26.04), with a reboot and service check

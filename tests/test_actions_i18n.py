@@ -116,3 +116,13 @@ def test_os_upgrade_names_every_hop():
     assert "upgrades:" not in one.steps and "release-upgrade`. If" in one.steps
     deb = _upgrade("11", "en", "debian")
     assert "Debian 12 → Debian 13" in deb.steps
+
+
+def test_os_upgrade_checks_before_and_after():
+    # kevward upgrade-check before, --after after, then PQC Compass again
+    for distro, ver in (("ubuntu", "22.04"), ("debian", "12")):
+        for lang in ("ja", "en", "de"):
+            s = _upgrade(ver, lang, distro).steps
+            pre, post = s.index("upgrade-check --save"), s.index("upgrade-check --after")
+            assert pre < s.index("full-upgrade") < post, (distro, lang)
+            assert "X25519MLKEM768" in s[post:], (distro, lang)
