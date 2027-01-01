@@ -17,6 +17,12 @@
 # the rule to one asset category (omit to match any).
 #
 # Update this file, not the code, when standards or cryptanalysis change.
+#
+# When to lower a level (e.g. L1 -> L0): only when a primary source (an RFC, a
+# NIST publication, a government standard) makes the algorithm disallowed with
+# immediate effect, or shows it is weak against classical attackers. A future
+# deadline ("deprecated now, disallowed after 2027") is a note on the L1 rule,
+# not a reason for L0. Cite the source next to the rule.
 
 version: 1
 scoring:
@@ -188,6 +194,12 @@ rules:
     family: classic
     note: {ja: "RSA による鍵交換と署名（量子計算機で破られる）", en: "RSA key transport and signatures (broken by a quantum computer)", de: "RSA-Schlüsseltransport und -Signaturen (durch Quantencomputer gebrochen)"}
     recommendation: {ja: "OPC UA に PQ のポリシーが定まるまでは、PQ 対応のゲートウェイや VPN で包む", en: "until OPC UA defines a PQ policy, wrap it in a PQ-capable gateway or VPN", de: "bis OPC UA eine PQ-Richtlinie festlegt, über ein PQ-fähiges Gateway oder VPN führen"}
+  - match: 'ECC_(nistP256|brainpoolP256r1|curve25519)'
+    category: security-policy
+    level: L1
+    family: classic
+    note: {ja: "384ビット未満の楕円曲線による鍵交換と署名（NIST：非推奨、2027年末で使用不可）", en: "elliptic curve under 384 bits for key agreement and signatures (NIST: deprecated, disallowed after 2027)", de: "elliptische Kurve unter 384 Bit für Schlüsselvereinbarung und Signaturen (NIST: veraltet, ab 2028 nicht mehr zulässig)"}
+    recommendation: {ja: "ECC_nistP384 などに移し、PQ のポリシーが定まるまでは PQ 対応のゲートウェイや VPN で包む", en: "move to ECC_nistP384 or similar, and until OPC UA defines a PQ policy, wrap it in a PQ-capable gateway or VPN", de: "auf ECC_nistP384 o. ä. umstellen und bis OPC UA eine PQ-Richtlinie festlegt, über ein PQ-fähiges Gateway oder VPN führen"}
   - match: 'ECC_.*'
     category: security-policy
     level: L1
@@ -236,11 +248,15 @@ rules:
 
   # IKEv2 MODP groups: RFC 8247 section 2.4 says MUST NOT for group 1 (768 bit),
   # SHOULD NOT for 2 (1024), 5 (1536) and 22-24 (MODP with prime-order subgroup).
+  # NIST's transition timelines (revised 2026-12-30) list finite-field DH with
+  # p < 2048 bits and with FIPS 186-type parameters (IKEv2 groups 22-24) as
+  # disallowed now, and the USG follow-up joint statement of the same day names
+  # groups 22, 23 and 24 among the algorithms to mitigate immediately.
   - match: '(modp(768|1024|1536)|modp\d+s\d+)'
     category: key-exchange
     level: L0
     family: classic
-    note: {ja: "弱い鍵交換（RFC 8247で使用しないよう求められているMODPグループ）", en: "weak key exchange (MODP group RFC 8247 says not to use)", de: "schwacher Schlüsselaustausch (MODP-Gruppe, von der RFC 8247 abrät)"}
+    note: {ja: "弱い鍵交換（RFC 8247で使用しないよう求められ、NISTも使用不可としたMODPグループ）", en: "weak key exchange (MODP group RFC 8247 says not to use; NIST disallows it)", de: "schwacher Schlüsselaustausch (MODP-Gruppe, von der RFC 8247 abrät; von NIST nicht mehr zugelassen)"}
     recommendation: {ja: 無効化する, en: disable it, de: "deaktivieren"}
 
   # A CA key on ECDSA P-256 anywhere in a server's chain: the Chrome Root Program
@@ -259,6 +275,17 @@ rules:
     recommendation: {ja: "CAの鍵がP-384かRSA 3072ビット以上の証明書に、3月15日より前に切り替える", en: "switch before 2027-03-15 to a certificate whose CA keys are P-384 or RSA-3072+", de: "vor dem 15.03.2027 auf ein Zertifikat umsteigen, dessen CA-Schlüssel P-384 oder RSA-3072+ sind"}
 
   # ---------------------------------------------------------------- classical (L1)
+  # NIST transition timelines (csrc.nist.gov/projects/crypto-transitions/timelines,
+  # revised 2026-12-30 with the USG follow-up joint statement on PQC): ECDSA and
+  # ECDH on curves under 384 bits (P-224, P-256) and Ed25519 are deprecated now
+  # and disallowed after 2027-12-31, except to verify old signatures or
+  # recompute keys; RSA-2048+, P-384, P-521 and Ed448 are deprecated after
+  # 2028-12-31 and disallowed after 2032-12-31. The joint statement
+  # (nist.gov/news-events/news/usg-follow-joint-statement-post-quantum-cryptography)
+  # asks to move off "prime field elliptic curve cryptography other than P-384
+  # or P-521" quickly; X25519 and brainpool P256 are such curves even though
+  # the NIST table does not list them. A sub-384-bit curve stays allowed as one
+  # input of an approved hybrid (e.g. X25519MLKEM768), handled by the L2 rules.
   # A server's own P-256 key is not blocked, but Google "strongly encourages"
   # replacing P-256 server keys (same announcement, 2026-12-03).
   - match: 'ECDSA-secp256r1'
@@ -266,16 +293,23 @@ rules:
     role: in-use
     level: L1
     family: classic
-    note: {ja: "サーバー証明書の鍵がECDSA P-256（量子計算機で解読可能。GoogleはP-256のサーバー鍵の置き換えを強く勧めている）", en: "server key is ECDSA P-256 (quantum-vulnerable; Google strongly encourages replacing P-256 server keys)", de: "Server-Schlüssel ist ECDSA P-256 (durch Quantencomputer angreifbar; Google empfiehlt dringend, P-256-Server-Schlüssel zu ersetzen)"}
-    recommendation: {ja: "次の更新でP-384の鍵にする", en: "use a P-384 key at the next renewal", de: "bei der nächsten Erneuerung einen P-384-Schlüssel verwenden"}
+    note: {ja: "サーバー証明書の鍵がECDSA P-256（NIST：非推奨、2027年末で使用不可。GoogleもP-256のサーバー鍵の置き換えを強く勧めている）", en: "server key is ECDSA P-256 (NIST: deprecated, disallowed after 2027; Google also strongly encourages replacing P-256 server keys)", de: "Server-Schlüssel ist ECDSA P-256 (NIST: veraltet, ab 2028 nicht mehr zulässig; auch Google empfiehlt dringend, P-256-Server-Schlüssel zu ersetzen)"}
+    recommendation: {ja: "次の更新でP-384かRSA 3072ビット以上の鍵にする（2027年末まで）", en: "use a P-384 or RSA-3072+ key at the next renewal (before the end of 2027)", de: "bei der nächsten Erneuerung einen P-384- oder RSA-3072+-Schlüssel verwenden (vor Ende 2027)"}
   - match: 'x25519'
     category: key-exchange
     protocol: wireguard
     level: L1
     family: classic
-    note: {ja: "WireGuardのハンドシェイクはCurve25519のみ（量子計算機で解読可能）", en: "WireGuard handshake is Curve25519 only (quantum-vulnerable)", de: "der WireGuard-Handshake nutzt nur Curve25519 (durch Quantencomputer angreifbar)"}
-    recommendation: {ja: "ピアにPresharedKeyを設定する", en: "add a PresharedKey to the peer", de: "dem Peer einen PresharedKey hinzufügen"}
-  - match: '(x25519|x448|secp(256|384|521)r1|modp(2048|3072|4096|6144|8192))'
+    note: {ja: "WireGuardのハンドシェイクはCurve25519のみ（量子計算機で解読可能。384ビット未満の楕円曲線で、米政府は早期の移行を求めている）", en: "WireGuard handshake is Curve25519 only (quantum-vulnerable; a curve under 384 bits the US government asks to move off quickly)", de: "der WireGuard-Handshake nutzt nur Curve25519 (durch Quantencomputer angreifbar; eine Kurve unter 384 Bit, von der die US-Regierung einen raschen Umstieg verlangt)"}
+    recommendation: {ja: "ピアにPresharedKeyを設定するか、Rosenpassを併用する", en: "add a PresharedKey to the peer, or run Rosenpass alongside", de: "dem Peer einen PresharedKey hinzufügen oder Rosenpass zusätzlich betreiben"}
+  - match: '(x25519|secp(192|224|256)r1)'
+    category: key-exchange
+    protocol: strongswan
+    level: L1
+    family: classic
+    note: {ja: "384ビット未満の楕円曲線による古典的な鍵交換のみ（NIST：非推奨、2027年末で使用不可）", en: "classical key exchange on a curve under 384 bits only (NIST: deprecated, disallowed after 2027)", de: "nur klassischer Schlüsselaustausch auf einer Kurve unter 384 Bit (NIST: veraltet, ab 2028 nicht mehr zulässig)"}
+    recommendation: {ja: "ML-KEMを追加の鍵交換として加える（strongSwan 6.0以上）", en: "add ML-KEM as an additional key exchange (strongSwan 6.0+)", de: "ML-KEM als zusätzlichen Schlüsselaustausch ergänzen (strongSwan 6.0+)"}
+  - match: '(x448|secp(384|521)r1|modp(2048|3072|4096|6144|8192))'
     category: key-exchange
     protocol: strongswan
     level: L1
@@ -291,23 +325,47 @@ rules:
     family: classic
     note: {ja: 古典的な鍵交換のみ（112ビット相当、NISTは2030年まで許容）, en: classical key exchange only (about 112-bit; NIST allows it until 2030), de: "nur klassischer Schlüsselaustausch (etwa 112 Bit; von NIST bis 2030 zugelassen)"}
     recommendation: {ja: X25519MLKEM768 を有効化し、ffdhe2048 は無効化を検討する, en: enable X25519MLKEM768 and consider disabling ffdhe2048, de: "X25519MLKEM768 aktivieren und das Abschalten von ffdhe2048 erwägen"}
-  - match: '(x25519|x448|secp(256|384|521)r1|ffdhe(3072|4096|6144|8192)|TLS1\.2-ECDHE)'
+  - match: '(x25519|secp(192|224|256)r1)'
+    category: key-exchange
+    level: L1
+    family: classic
+    note: {ja: "384ビット未満の楕円曲線による古典的な鍵交換のみ（NIST：非推奨、2027年末で使用不可）", en: "classical key exchange on a curve under 384 bits only (NIST: deprecated, disallowed after 2027)", de: "nur klassischer Schlüsselaustausch auf einer Kurve unter 384 Bit (NIST: veraltet, ab 2028 nicht mehr zulässig)"}
+    recommendation: {ja: X25519MLKEM768 を有効化する（OpenSSL 3.5以上）, en: enable X25519MLKEM768 (OpenSSL 3.5+), de: "X25519MLKEM768 aktivieren (OpenSSL 3.5+)"}
+  - match: '(x448|secp(384|521)r1|ffdhe(3072|4096|6144|8192)|TLS1\.2-ECDHE)'
     category: key-exchange
     level: L1
     family: classic
     note: {ja: 古典的な鍵交換のみ（量子計算機で解読可能）, en: classical key exchange only (quantum-vulnerable), de: "nur klassischer Schlüsselaustausch (durch Quantencomputer angreifbar)"}
     recommendation: {ja: X25519MLKEM768 を有効化する（OpenSSL 3.5以上）, en: enable X25519MLKEM768 (OpenSSL 3.5+), de: "X25519MLKEM768 aktivieren (OpenSSL 3.5+)"}
-  - match: '(curve25519-sha256(@libssh\.org)?|curve448-sha512|ecdh-sha2-nistp(256|384|521)|diffie-hellman-group(14|16|18)-sha(256|512)|diffie-hellman-group-exchange-sha256)'
+  - match: '(curve25519-sha256(@libssh\.org)?|ecdh-sha2-nistp256)'
+    category: key-exchange
+    level: L1
+    family: classic
+    note: {ja: "384ビット未満の楕円曲線による古典的な鍵交換のみ（NIST：非推奨、2027年末で使用不可）", en: "classical key exchange on a curve under 384 bits only (NIST: deprecated, disallowed after 2027)", de: "nur klassischer Schlüsselaustausch auf einer Kurve unter 384 Bit (NIST: veraltet, ab 2028 nicht mehr zulässig)"}
+    recommendation: {ja: OpenSSH 10系に更新し mlkem768x25519-sha256 を有効化する, en: update to OpenSSH 10.x and enable mlkem768x25519-sha256, de: "auf OpenSSH 10.x aktualisieren und mlkem768x25519-sha256 aktivieren"}
+  - match: '(curve448-sha512|ecdh-sha2-nistp(384|521)|diffie-hellman-group(14|16|18)-sha(256|512)|diffie-hellman-group-exchange-sha256)'
     category: key-exchange
     level: L1
     family: classic
     note: {ja: 古典的な鍵交換のみ（量子計算機で解読可能）, en: classical key exchange only (quantum-vulnerable), de: "nur klassischer Schlüsselaustausch (durch Quantencomputer angreifbar)"}
     recommendation: {ja: OpenSSH 10系に更新し mlkem768x25519-sha256 を有効化する, en: update to OpenSSH 10.x and enable mlkem768x25519-sha256, de: "auf OpenSSH 10.x aktualisieren und mlkem768x25519-sha256 aktivieren"}
+  - match: '(ssh-ed25519|ecdsa-sha2-nistp256|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)(-cert-v01@openssh\.com)?'
+    category: host-key
+    level: L1
+    family: classic
+    note: {ja: "384ビット未満の楕円曲線によるホスト鍵署名（NIST：非推奨、2027年末で使用不可）", en: "host-key signature on a curve under 384 bits (NIST: deprecated, disallowed after 2027)", de: "Host-Key-Signatur auf einer Kurve unter 384 Bit (NIST: veraltet, ab 2028 nicht mehr zulässig)"}
+    recommendation: {ja: "ecdsa-sha2-nistp384 か RSA 3072ビット以上のホスト鍵を加え、優先する", en: "add an ecdsa-sha2-nistp384 or RSA-3072+ host key and prefer it", de: "einen ecdsa-sha2-nistp384- oder RSA-3072+-Host-Key ergänzen und bevorzugen"}
   - match: '(ssh-ed25519|ssh-ed448|ecdsa-sha2-nistp(256|384|521)|rsa-sha2-(256|512)|sk-.*)(-cert-v01@openssh\.com)?'
     category: host-key
     level: L1
     family: classic
     note: {ja: 古典的なホスト鍵署名, en: classical host-key signature, de: "klassische Host-Key-Signatur"}
+  - match: '(ECDSA-(secp(192|224|256)r1|prime256v1|brainpoolP(160|192|224|256)r1|secp256k1)|Ed25519)'
+    category: certificate
+    level: L1
+    family: classic
+    note: {ja: "384ビット未満の楕円曲線の公開鍵（NIST：非推奨、2027年末で使用不可）", en: "public key on a curve under 384 bits (NIST: deprecated, disallowed after 2027)", de: "öffentlicher Schlüssel auf einer Kurve unter 384 Bit (NIST: veraltet, ab 2028 nicht mehr zulässig)"}
+    recommendation: {ja: "2027年末までにP-384かRSA 3072ビット以上に替え、ML-DSA証明書（または複合証明書）への移行も計画する", en: "replace with P-384 or RSA-3072+ before the end of 2027, and plan migration to ML-DSA (or composite) certificates", de: "vor Ende 2027 durch P-384 oder RSA-3072+ ersetzen und den Umstieg auf ML-DSA-Zertifikate (oder zusammengesetzte) planen"}
   - match: '(RSA-\d+|ECDSA-.*|Ed25519|Ed448)'
     category: certificate
     level: L1

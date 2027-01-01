@@ -314,7 +314,8 @@ def test_german_reports():
            Observation("tls://example.com:443", "tls", "protocol-version", "TLS1.0", "supported")]
     findings = RuleSet.load().evaluate(obs, lang="de")
     notes = {f.note for f in findings}
-    assert "nur klassischer Schlüsselaustausch (durch Quantencomputer angreifbar)" in notes
+    assert ("nur klassischer Schlüsselaustausch auf einer Kurve unter 384 Bit"
+            " (NIST: veraltet, ab 2028 nicht mehr zulässig)") in notes
     md = to_markdown(findings, posture(findings), [], lang="de")
     assert "Kryptografie-Inventarbericht" in md and "Zusammenfassung" in md
     actions = build_plan(findings, "de")
