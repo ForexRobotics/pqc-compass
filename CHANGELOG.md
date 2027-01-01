@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Rules follow NIST's transition timelines revised on 2026-12-30 (and the USG
+  follow-up joint statement of the same day): elliptic curves under 384 bits
+  (P-224/P-256, Ed25519, X25519, brainpool P256) now have rules of their own,
+  separate from RSA, P-384, P-521 and Ed448, with the note "NIST: deprecated,
+  disallowed after 2027" and advice to move to P-384 or RSA-3072+ (or to a
+  hybrid with ML-KEM for key exchange). Covers TLS and SSH key exchange, SSH
+  host keys, certificates, strongSwan and OPC UA ECC policies. Levels are
+  unchanged (L1). IKEv2 MODP groups 22-24 and MODP below 2048 bits, already
+  L0, now cite NIST, which disallows them. WireGuard advice mentions Rosenpass.
 - `os-upgrade-for-pq`: Ubuntu LTS and Debian upgrade one release at a time, so
   from Ubuntu 22.04 (or Debian 11) the steps now say it takes two upgrades and
   name them (Ubuntu 24.04 → Ubuntu 26.04), with a reboot and service check
