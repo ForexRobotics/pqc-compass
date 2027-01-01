@@ -17,6 +17,12 @@
 # the rule to one asset category (omit to match any).
 #
 # Update this file, not the code, when standards or cryptanalysis change.
+#
+# When to lower a level (e.g. L1 -> L0): only when a primary source (an RFC, a
+# NIST publication, a government standard) makes the algorithm disallowed with
+# immediate effect, or shows it is weak against classical attackers. A future
+# deadline ("deprecated now, disallowed after 2027") is a note on the L1 rule,
+# not a reason for L0. Cite the source next to the rule.
 
 version: 1
 scoring:
